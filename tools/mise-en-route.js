@@ -13,11 +13,23 @@ const { spawnSync } = require('child_process');
 const PROJET = 'regie-bastaps', MOTEUR = 'bastaps/algeria-tech-moteur';
 const local = process.argv.includes('--local');
 
+// Saisie sans écho : lecture touche par touche, des « • » s'affichent à la place des caractères.
 function askHidden(q) {
   return new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    rl._writeToOutput = (s) => { if (s.includes(q)) process.stdout.write(s); };
-    rl.question(q, (a) => { rl.close(); process.stdout.write('\n'); resolve(a); });
+    process.stdout.write(q);
+    let s = '';
+    const stdin = process.stdin;
+    readline.emitKeypressEvents(stdin);
+    if (stdin.isTTY) stdin.setRawMode(true);
+    stdin.resume();
+    const fin = () => { stdin.removeListener('keypress', onKey); if (stdin.isTTY) stdin.setRawMode(false); stdin.pause(); process.stdout.write('\n'); };
+    const onKey = (ch, k) => {
+      if (k && k.ctrl && k.name === 'c') { fin(); process.exit(1); }
+      if (k && (k.name === 'return' || k.name === 'enter')) { fin(); return resolve(s); }
+      if (k && k.name === 'backspace') { if (s.length) { s = s.slice(0, -1); process.stdout.write('\b \b'); } return; }
+      if (ch && ch >= ' ') { s += ch; process.stdout.write('•'); }
+    };
+    stdin.on('keypress', onKey);
   });
 }
 function ask(q) { return new Promise((r) => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, (a) => { rl.close(); r(a.trim()); }); }); }
