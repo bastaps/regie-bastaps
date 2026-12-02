@@ -5,12 +5,19 @@ export async function onRequestGet({ request, env }) {
   const g = await requireExec(request, env); if (g.error) return g.error;
   const maintenant = new Date().toISOString().slice(0, 16);              // UTC
   const file = await lireFile(env);
+  const echu = (it) => new Date(it.date + ':00+01:00').toISOString().slice(0, 16) <= maintenant;   // date saisie = heure d'Alger
   const due = file.filter(it => {
-    if (it.marque === 'bd' || !AUTO.has(it.marque + ':' + it.reseau)) return false;     // Bab Djdid : jamais ; seuls les réseaux automatiques
+    if (it.marque === 'bd') return false;                                                // Bab Djdid : jamais
+    if (!AUTO.has(it.marque + ':' + it.reseau)) {                                        // réseau manuel : le robot PRÉPARE seulement le paquet
+      return it.marque === 'at' && it.source !== 'manuel' && it.statut === 'manuel' && !(it.resultat && it.resultat.paquet) && echu(it);
+    }
     if (it.statut === 'retrait') return true;
-    if (it.statut !== 'programme') return false;
-    const utc = new Date(it.date + ':00+01:00').toISOString().slice(0, 16);              // date saisie = heure d'Alger
-    return utc <= maintenant;
-  }).slice(0, 10);
+    return it.statut === 'programme' && echu(it);
+  }).slice(0, 10).map(it => {
+    if (AUTO.has(it.marque + ':' + it.reseau)) return it;
+    // identifiants déjà préparés pour ce réseau (évite de proposer deux fois le même contenu)
+    const deja = file.filter(x => x.reseau === it.reseau && x.source === it.source && x.resultat && x.resultat.paquet).map(x => x.resultat.paquet.id);
+    return { ...it, action: 'preparer', deja };
+  });
   return json({ items: due });
 }

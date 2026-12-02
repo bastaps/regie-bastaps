@@ -2,7 +2,7 @@
 // Marque : at = Algeria Tech, am = Algerian Mosaic, bd = Bab Djdid.  Réseau : fb, yt, tt, ig.
 export const MARQUES = ['at', 'am', 'bd'];
 export const RESEAUX = ['fb', 'yt', 'tt', 'ig'];
-export const STATUTS = ['brouillon', 'programme', 'publie', 'essai_ok', 'echec', 'saute', 'a_valider', 'manuel', 'fait', 'retrait', 'retire'];
+export const STATUTS = ['brouillon', 'programme', 'publie', 'essai_ok', 'echec', 'saute', 'a_valider', 'manuel', 'pret', 'fait', 'retrait', 'retire'];
 // Seule combinaison exécutée par le robot dans cette version : Facebook d'Algeria Tech.
 // (am/fb s'ajoutera quand le jeton de la Page Algerian Mosaic existera ; bd n'est JAMAIS automatique.)
 export const AUTO = new Set(['at:fb']);
@@ -33,11 +33,12 @@ export function nettoyer(d, ancien) {
     resultat: ancien ? ancien.resultat || null : null,
     cree: ancien ? ancien.cree : new Date().toISOString(),
   };
-  if (it.source !== 'manuel' && !(marque === 'at' && reseau === 'fb')) it.source = 'manuel';
+  // Sources automatiques (article, flash, express) : Algeria Tech uniquement, tous réseaux (le contenu est préparé par le robot).
+  if (it.source !== 'manuel' && marque !== 'at') it.source = 'manuel';
   if (marque === 'bd') { if (['programme', 'publie', 'essai_ok'].includes(it.statut)) it.statut = 'a_valider'; it.mode = 'essai'; }
   else if (!auto && it.statut === 'programme') it.statut = 'manuel';          // paquet prêt : le robot n'y touche pas
   // Les statuts d'exécution ne se posent pas à la main
-  if (['publie', 'essai_ok', 'echec', 'saute', 'retire'].includes(it.statut) && !(ancien && ancien.statut === it.statut)) it.statut = auto ? 'programme' : 'manuel';
+  if (['publie', 'essai_ok', 'echec', 'saute', 'retire', 'pret'].includes(it.statut) && !(ancien && ancien.statut === it.statut)) it.statut = auto ? 'programme' : 'manuel';
   // Un élément déjà publié ou en essai réussi reste tel quel (le robot ne le rejoue pas) ; pour rejouer : repasser en « programmé ».
   if (ancien && ancien.statut !== it.statut && it.statut === 'programme') it.resultat = null;
   return it;

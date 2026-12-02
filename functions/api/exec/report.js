@@ -7,10 +7,12 @@ export async function onRequestPost({ request, env }) {
   const file = await lireFile(env);
   const it = file.find(x => x.id === b.id);
   if (!it) return json({ error: 'Introuvable.' }, 404);
-  if (!['publie', 'essai_ok', 'echec', 'saute', 'retire'].includes(b.statut)) return json({ error: 'Statut invalide.' }, 400);
+  if (!['publie', 'essai_ok', 'echec', 'saute', 'retire', 'pret'].includes(b.statut)) return json({ error: 'Statut invalide.' }, 400);
   it.statut = b.statut;
   it.resultat = { ...(it.resultat || {}), msg: String(b.msg || '').slice(0, 400), ts: new Date().toISOString(),
-    ...(b.post ? { post: String(b.post).slice(0, 80) } : {}) };
+    ...(b.post ? { post: String(b.post).slice(0, 80) } : {}),
+    ...(b.paquet ? { paquet: { id: String(b.paquet.id || '').slice(0, 40), titre: String(b.paquet.titre || '').slice(0, 200), texte: String(b.paquet.texte || '').slice(0, 5000),
+        media: String(b.paquet.media || '').slice(0, 500), lien: String(b.paquet.lien || '').slice(0, 300), tags: String(b.paquet.tags || '').slice(0, 500) } } : {}) };
   await ecrireFile(env, file);
   return json({ success: true });
 }

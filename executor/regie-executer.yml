@@ -57,3 +57,16 @@ jobs:
               sleep 5
             done
           fi
+
+      - name: Rappel téléphone (paquets prêts à publier à la main)
+        if: always()
+        env:
+          CANAL: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          [ -s rappel.txt ] || exit 0
+          python3 - <<'EOF'
+          import os, urllib.request
+          lignes = open("rappel.txt", encoding="utf-8").read().strip()
+          urllib.request.urlopen(urllib.request.Request(f"https://ntfy.sh/{os.environ['CANAL']}", data=lignes.encode(),
+              headers={"Title": "📦 Régie : paquet prêt à publier".encode("utf-8")}), timeout=20)
+          EOF

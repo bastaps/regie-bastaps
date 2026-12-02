@@ -37,7 +37,7 @@ label { display:block; font-size:.78rem; color:var(--muted); margin-top:10px; }
 .chip.at { border-left-color:var(--at); } .chip.am { border-left-color:var(--am); } .chip.bd { border-left-color:var(--bd); }
 .chip[draggable=true] { cursor:grab; }
 .st { display:inline-block; padding:1px 8px; border-radius:99px; font-size:.7rem; font-weight:600; background:var(--card2); border:1px solid var(--line); white-space:nowrap; }
-.st.publie, .st.essai_ok, .st.fait, .st.retire { color:var(--ok); border-color:var(--ok); }
+.st.publie, .st.essai_ok, .st.fait, .st.retire, .st.pret { color:var(--ok); border-color:var(--ok); }
 .st.echec { color:var(--bad); border-color:var(--bad); }
 .st.programme { color:var(--accent); border-color:var(--accent); }
 .st.a_valider, .st.retrait { color:var(--bd); border-color:var(--bd); }

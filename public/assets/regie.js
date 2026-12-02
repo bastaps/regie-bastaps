@@ -2,7 +2,7 @@
 'use strict';
 var MARQUES = { at: 'Algeria Tech', am: 'Algerian Mosaic', bd: 'Bab Djdid' };
 var RESEAUX = { fb: 'Facebook', yt: 'YouTube', tt: 'TikTok', ig: 'Instagram' };
-var STATUTS = { brouillon: 'Brouillon', programme: 'Programmé', publie: 'Publié', essai_ok: 'Essai réussi (non public)', echec: 'Échec', saute: 'Rien de neuf', a_valider: 'À valider à la main', manuel: 'Paquet prêt (à la main)', fait: 'Fait à la main', retrait: 'Retrait demandé', retire: 'Retiré' };
+var STATUTS = { brouillon: 'Brouillon', programme: 'Programmé', publie: 'Publié', essai_ok: 'Essai réussi (non public)', echec: 'Échec', saute: 'Rien de neuf', a_valider: 'À valider à la main', manuel: 'Paquet à préparer', pret: 'Paquet rempli (à publier à la main)', fait: 'Fait à la main', retrait: 'Retrait demandé', retire: 'Retiré' };
 var SOURCES = { manuel: 'Texte et média saisis ici', article: 'Meilleur article récent du site', flash: 'Dernier Flash Info', express: "Dernière « L'info en 30 s »" };
 var AUTO = { 'at:fb': true };
 var ETATS = { a_creer: 'À créer', cree: 'Créé', configure: 'Configuré', actif: 'Actif' };
@@ -59,7 +59,7 @@ function rTodayHtml() {
   else h += '<table><tr><th>Heure</th><th>Compte</th><th>Contenu</th><th>État</th><th></th></tr>' + l.map(function (i) {
     var man = !AUTO[i.marque + ':' + i.reseau];
     return '<tr><td>' + heure(i) + '</td><td>' + pm(i) + '</td><td>' + esc(nomIt(i)) + (i.resultat && i.resultat.msg ? '<br><span class="aide">' + esc(i.resultat.msg) + '</span>' : '') + '</td><td>' + st(i) + '</td><td>' +
-      (man ? '<button class="ghost" data-copy="' + i.id + '">Copier</button> <a href="' + STUDIO[i.reseau] + '" target="_blank" rel="noopener">Ouvrir ' + RESEAUX[i.reseau] + '</a> ' + (['manuel', 'a_valider'].indexOf(i.statut) >= 0 ? '<button data-fait="' + i.id + '">Fait</button>' : '') : '') +
+      (man ? '<button class="ghost" data-copy="' + i.id + '">Copier la légende</button> ' + (i.resultat && i.resultat.paquet ? '<button class="ghost" data-copyt="' + i.id + '">Copier le titre</button> <a href="' + esc(i.resultat.paquet.media) + '" target="_blank" rel="noopener">Média</a> ' : '') + '<a href="' + STUDIO[i.reseau] + '" target="_blank" rel="noopener">Ouvrir ' + RESEAUX[i.reseau] + '</a> ' + (['manuel', 'pret', 'a_valider'].indexOf(i.statut) >= 0 ? '<button data-fait="' + i.id + '">Fait</button>' : '') : '') +
       ' <button class="ghost" data-ed="' + i.id + '">Voir</button></td></tr>';
   }).join('') + '</table>';
   return h + '</div>';
@@ -137,13 +137,14 @@ function ouvrir(it) {
   cur = it; var neuf = !it.id;
   $('dTitre').textContent = neuf ? 'Nouvelle publication' : 'Publication ' + it.id;
   $('dMarque').value = it.marque; $('dReseau').value = it.reseau; $('dDate').value = it.date; $('dSource').value = it.source;
-  $('dTitreIt').value = it.titre || ''; $('dTexte').value = it.texte || ''; $('dMedia').value = it.media || '';
+  var pq = it.resultat && it.resultat.paquet;
+  $('dTitreIt').value = (pq ? pq.titre : it.titre) || ''; $('dTexte').value = (pq ? pq.texte : it.texte) || ''; $('dMedia').value = (pq ? pq.media : it.media) || '';
   $('dStatut').value = it.statut; $('dMode').value = it.mode === 'reel' ? 'RÉEL (public)' : 'Essai non public';
   majFiche(); $('dlg').showModal();
 }
 function majFiche() {
   var m = $('dMarque').value, r = $('dReseau').value, a = AUTO[m + ':' + r];
-  var src = $('dSource'); if (!(m === 'at' && r === 'fb')) { src.value = 'manuel'; src.disabled = true; } else src.disabled = false;
+  var src = $('dSource'); if (m !== 'at') { src.value = 'manuel'; src.disabled = true; } else src.disabled = false;
   var man = src.value === 'manuel';
   $('dTexte').disabled = !man; $('dMedia').disabled = !man; $('dTitreIt').disabled = !man && false;
   $('dReel').hidden = !(cur && cur.id && a && m !== 'bd' && cur.statut !== 'publie' && cur.mode !== 'reel');
@@ -176,9 +177,32 @@ function remplir() {
   sauver(neufs).then(function () { msg(neufs.length + ' brouillons ajoutés. Programmez-les depuis l\'onglet File.', 'ok'); });
 }
 
+function remplirAutres() {
+  var an = S.mois.getFullYear(), mo = S.mois.getMonth(), nb = new Date(an, mo + 1, 0).getDate(), auj = aujISO(), neufs = [];
+  var C = [['yt', '09:30', 'flash'], ['tt', '14:00', 'express']];
+  for (var j = 1; j <= nb; j++) {
+    var k = an + '-' + pad(mo + 1) + '-' + pad(j); if (k < auj) continue;
+    C.forEach(function (c) {
+      var d = k + 'T' + c[1];
+      if (!S.items.some(function (i) { return i.marque === 'at' && i.reseau === c[0] && i.date === d && i.source === c[2]; })) neufs.push({ marque: 'at', reseau: c[0], date: d, source: c[2], titre: '', texte: '', media: '', statut: 'brouillon' });
+    });
+  }
+  if (!neufs.length) return msg('Le mois est déjà rempli.', 'ok');
+  if (!confirm(neufs.length + ' paquets seront ajoutés en BROUILLON : YouTube (flash 9 h 30) et TikTok (info en 30 s 14 h). Le robot remplira titre, légende et hashtags ; vous publierez à la main. Continuer ?')) return;
+  sauver(neufs).then(function () { msg(neufs.length + ' brouillons ajoutés. Programmez-les depuis l\'onglet File.', 'ok'); });
+}
+function reelMois() {
+  var an = S.mois.getFullYear(), mo = S.mois.getMonth(), pre = an + '-' + pad(mo + 1);
+  var l = S.items.filter(function (i) { return i.marque === 'at' && i.reseau === 'fb' && i.statut === 'programme' && i.mode !== 'reel' && i.date.slice(0, 7) === pre; });
+  if (!l.length) return msg('Aucune publication Facebook Algeria Tech « programmée » ce mois-ci.', 'bad');
+  var t = prompt('ATTENTION : ' + l.length + ' publications seront publiées EN PUBLIC sur la Page Facebook Algeria Tech, aux heures prévues.\nPour confirmer, tapez exactement : PUBLIER EN REEL');
+  if (t !== 'PUBLIER EN REEL') return msg('Annulé : tout reste en essai non public.', 'bad');
+  api('POST', '/api/file', { reel: { ids: l.map(function (i) { return i.id; }), confirmation: 'PUBLIER EN REEL' } }).then(function (r) { msg(r.modifies + ' publications autorisées en réel.', 'ok'); return charger(); });
+}
+
 // ---------- Événements
 function init() {
-  opts($('dMarque'), MARQUES); opts($('dReseau'), RESEAUX); opts($('dSource'), SOURCES); opts($('dStatut'), { brouillon: STATUTS.brouillon, programme: STATUTS.programme, a_valider: STATUTS.a_valider, manuel: STATUTS.manuel, fait: STATUTS.fait, publie: STATUTS.publie, essai_ok: STATUTS.essai_ok, echec: STATUTS.echec, saute: STATUTS.saute, retrait: STATUTS.retrait, retire: STATUTS.retire });
+  opts($('dMarque'), MARQUES); opts($('dReseau'), RESEAUX); opts($('dSource'), SOURCES); opts($('dStatut'), { brouillon: STATUTS.brouillon, programme: STATUTS.programme, a_valider: STATUTS.a_valider, manuel: STATUTS.manuel, pret: STATUTS.pret, fait: STATUTS.fait, publie: STATUTS.publie, essai_ok: STATUTS.essai_ok, echec: STATUTS.echec, saute: STATUTS.saute, retrait: STATUTS.retrait, retire: STATUTS.retire });
   opts($('fMarque'), MARQUES, 'Toutes les marques'); opts($('fReseau'), RESEAUX, 'Tous les réseaux'); opts($('fStatut'), STATUTS, 'Tous les états');
   $('tabs').onclick = function (e) { var t = e.target.dataset.tab; if (!t) return; S.tab = t; [].forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.tab === t); }); ['today', 'cal', 'file', 'liens', 'rapport'].forEach(function (x) { $('p-' + x).hidden = x !== t; }); rendu(); };
   $('logout').onclick = function () { api('POST', '/api/logout').then(function () { location.href = '/login'; }); };
@@ -186,12 +210,12 @@ function init() {
   $('next').onclick = function () { S.mois = new Date(S.mois.getFullYear(), S.mois.getMonth() + 1, 1); rCal(); };
   $('auj').onclick = function () { S.mois = new Date(); rCal(); };
   $('fMarque').onchange = function () { S.fM = this.value; rendu(); }; $('fReseau').onchange = function () { S.fR = this.value; rendu(); }; $('fStatut').onchange = function () { S.fS = this.value; rendu(); };
-  $('remplir').onclick = remplir;
+  $('remplir').onclick = remplir; $('remplir2').onclick = remplirAutres; $('reelMois').onclick = reelMois;
   $('nouveau').onclick = function () { ouvrir(neufA(aujISO())); };
   $('progAll').onclick = function () {
-    var l = filtrer().filter(function (i) { return i.statut === 'brouillon' && AUTO[i.marque + ':' + i.reseau]; });
-    if (!l.length) return msg('Aucun brouillon automatique dans le filtre.', 'bad');
-    if (confirm(l.length + ' brouillons seront programmés EN ESSAI NON PUBLIC (publications invisibles sur la Page). Continuer ?')) sauver(l.map(function (i) { i.statut = 'programme'; return i; })).then(function () { msg(l.length + ' programmés en essai.', 'ok'); });
+    var l = filtrer().filter(function (i) { return i.statut === 'brouillon' && i.marque !== 'bd'; });
+    if (!l.length) return msg('Aucun brouillon à programmer dans le filtre.', 'bad');
+    if (confirm(l.length + ' brouillons seront programmés. Facebook d\'Algeria Tech : EN ESSAI NON PUBLIC (brouillons invisibles sur la Page). Autres réseaux : le robot prépare le paquet (titre, légende, hashtags) sans rien publier. Continuer ?')) sauver(l.map(function (i) { i.statut = 'programme'; return i; })).then(function () { msg(l.length + ' programmés en essai.', 'ok'); });
   };
   ['dMarque', 'dReseau', 'dSource'].forEach(function (id) { $(id).onchange = majFiche; });
   $('dAnnuler').onclick = function () { $('dlg').close(); };
@@ -208,10 +232,11 @@ function init() {
     api('POST', '/api/file', { reel: { ids: [cur.id], confirmation: 'PUBLIER EN REEL' } }).then(function () { $('dlg').close(); msg('Mode réel autorisé pour cet élément.', 'ok'); return charger(); });
   };
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-ed],[data-add],[data-copy],[data-fait],#svLiens'); if (!t) return;
+    var t = e.target.closest('[data-ed],[data-add],[data-copy],[data-copyt],[data-fait],#svLiens'); if (!t) return;
     if (t.dataset.ed) { var it = trouver(t.dataset.ed); if (it) ouvrir(it); }
     else if (t.dataset.add) ouvrir(neufA(t.dataset.add));
-    else if (t.dataset.copy) { var c = trouver(t.dataset.copy); navigator.clipboard.writeText(((c.titre || '') + '\n\n' + (c.texte || '')).trim()).then(function () { msg('Légende copiée. Ouvrez le studio, collez, publiez, puis cliquez « Fait ».', 'ok'); }); }
+    else if (t.dataset.copy) { var c = trouver(t.dataset.copy), q = c.resultat && c.resultat.paquet; navigator.clipboard.writeText(q ? q.texte : ((c.titre || '') + '\n\n' + (c.texte || '')).trim()).then(function () { msg('Légende copiée. Ouvrez le studio, collez, publiez, puis cliquez « Fait ».', 'ok'); }); }
+    else if (t.dataset.copyt) { var c2 = trouver(t.dataset.copyt), q2 = c2.resultat && c2.resultat.paquet; navigator.clipboard.writeText(q2 ? q2.titre : (c2.titre || '')).then(function () { msg('Titre copié.', 'ok'); }); }
     else if (t.dataset.fait) { var f = trouver(t.dataset.fait); f.statut = 'fait'; sauver([f]); }
     else if (t.id === 'svLiens') {
       var L = JSON.parse(JSON.stringify(S.liens)); [].forEach.call(document.querySelectorAll('[data-u]'), function (x) { var p = x.dataset.u.split(':'); L[p[0]][p[1]].url = x.value.trim(); });

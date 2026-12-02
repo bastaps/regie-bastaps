@@ -24,10 +24,12 @@ def regie(methode, chemin, corps=None):
         return json.load(r)
 
 
-def rapport(it, statut, msg, post=None):
+def rapport(it, statut, msg, post=None, paquet=None):
     corps = {"id": it["id"], "statut": statut, "msg": msg[:380]}
     if post:
         corps["post"] = post
+    if paquet:
+        corps["paquet"] = paquet
     try:
         regie("POST", "/api/exec/report", corps)
     except Exception as e:
@@ -45,7 +47,58 @@ def lancer(args):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
+RESEAU_NOM = {"yt": "YouTube", "tt": "TikTok", "ig": "Instagram"}
+UTM_SRC = {"yt": "youtube", "tt": "tiktok", "ig": "instagram"}
+NL2 = chr(10) * 2
+
+
+def preparer(it):
+    """Réseau non automatique (YouTube, TikTok, Instagram d'Algeria Tech) : remplit titre, légende, hashtags, lien et média.
+    Rien n'est publié : l'utilisateur copie le paquet depuis la Régie (rappel ntfy envoyé par le workflow)."""
+    sys.path.insert(0, os.path.dirname(SCRIPT))
+    import publier_facebook as fb
+    net, src = it["reseau"], it["source"]
+    deja, maintenant = set(it.get("deja") or []), datetime.now(ALGER)
+    if src == "article":
+        a, m = fb.choisir_article(json.load(open("articles-list.json", encoding="utf-8")), deja, None, creneau(it), maintenant)
+        if not a:
+            return rapport(it, "saute", "Aucun article récent avec vidéo ou image pour ce créneau.")
+        c = fb.cats(a)
+        ident, titre, media = a["id"], a["titre"].strip(), m[1]
+        extrait = fb.deux_lignes(a["extrait"], 260)
+        lien = f"{fb.SITE}/article/{ident}/"
+        emoji = fb.EMOJI.get(c[0], "📰") if c else "📰"
+        tags = list(dict.fromkeys(["#AlgeriaTech"] + [fb.HASHTAGS[x] for x in c if x in fb.HASHTAGS][:2]))
+    else:
+        fichier = "data/flash-latest.json" if src == "flash" else "data/express-latest.json"
+        liste = sorted(json.load(open(fichier, encoding="utf-8")), key=lambda e: e.get("publishedAt", ""), reverse=True)
+        e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url")), None)
+        if not e:
+            return rapport(it, "saute", "Aucune vidéo récente disponible.")
+        nom = "Flash Info" if src == "flash" else "L'info en 30 s"
+        court = re.sub(r"^Flash Info\s*[·—-]\s*", "", e["titre"].strip())
+        ident, titre, media = e["id"], f"{nom} — {court}", e["mp4Url"]
+        extrait, lien, emoji = "Toute l'actualité tech d'Algérie et du monde.", fb.SITE + "/", "🎬"
+        tags = ["#AlgeriaTech", "#FlashInfo" if src == "flash" else "#Info30s", "#Tech"]
+    url = lien + "?" + urllib.parse.urlencode({"utm_source": UTM_SRC[net], "utm_medium": "social", "utm_campaign": "algeria_tech", "utm_content": src})
+    t = " ".join(tags)
+    if net == "yt":
+        invite = "Lire l'article" if src == "article" else "Toute l'actualité"
+        texte = NL2.join([extrait, f"👉 {invite} : {url}", t,
+                          "Contenu produit avec l'aide de l'intelligence artificielle, d'après des sources vérifiées."])
+        titre_net = titre[:95]
+    else:
+        texte = NL2.join([f"{emoji} {titre}", extrait, "🔗 Lien dans la bio", t])
+        titre_net = titre
+    paquet = {"id": ident, "titre": titre_net, "texte": texte[:2200], "media": media, "lien": url, "tags": t}
+    rapport(it, "pret", f"Paquet {RESEAU_NOM[net]} prêt.", paquet=paquet)
+    with open("rappel.txt", "a", encoding="utf-8") as f:
+        f.write(f"{RESEAU_NOM[net]} — {it['date'][11:16]} : {titre_net[:80]}" + chr(10))
+
+
 def traiter(it):
+    if it.get("action") == "preparer":
+        return preparer(it)
     reel = it.get("mode") == "reel"
     if it["statut"] == "retrait":
         post = (it.get("resultat") or {}).get("post")
@@ -98,7 +151,7 @@ def main():
         try:
             traiter(it)
         except SystemExit:
-            rapport(it, "echec", "Échec côté Facebook (voir l'exécution GitHub).")
+            rapport(it, "echec", "Échec côté réseau (voir l'exécution GitHub).")
         except Exception as e:
             rapport(it, "echec", "Erreur : " + str(e)[:200])
 
