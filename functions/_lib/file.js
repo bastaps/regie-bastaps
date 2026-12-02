@@ -1,0 +1,44 @@
+// File de publication stockée dans le KV (clé « file ») + règles de sécurité imposées par le serveur.
+// Marque : at = Algeria Tech, am = Algerian Mosaic, bd = Bab Djdid.  Réseau : fb, yt, tt, ig.
+export const MARQUES = ['at', 'am', 'bd'];
+export const RESEAUX = ['fb', 'yt', 'tt', 'ig'];
+export const STATUTS = ['brouillon', 'programme', 'publie', 'essai_ok', 'echec', 'saute', 'a_valider', 'manuel', 'fait', 'retrait', 'retire'];
+// Seule combinaison exécutée par le robot dans cette version : Facebook d'Algeria Tech.
+// (am/fb s'ajoutera quand le jeton de la Page Algerian Mosaic existera ; bd n'est JAMAIS automatique.)
+export const AUTO = new Set(['at:fb']);
+export const SOURCES = ['article', 'flash', 'express', 'manuel'];
+
+export async function lireFile(env) {
+  try { const v = JSON.parse(await env.REGIE.get('file') || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; }
+}
+export const ecrireFile = (env, f) => env.REGIE.put('file', JSON.stringify(f));
+
+const txt = (v, n) => String(v == null ? '' : v).slice(0, n);
+
+// Normalise un élément reçu de la page. Le statut et le mode sont recadrés ici : le navigateur ne décide de rien.
+export function nettoyer(d, ancien) {
+  const marque = MARQUES.includes(d.marque) ? d.marque : 'at';
+  const reseau = RESEAUX.includes(d.reseau) ? d.reseau : 'fb';
+  const auto = AUTO.has(marque + ':' + reseau);
+  const it = {
+    id: ancien ? ancien.id : crypto.randomUUID().slice(0, 8),
+    marque, reseau,
+    // date saisie = heure d'Alger (UTC+1)
+    date: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.date || '') ? d.date : new Date(Date.now() + 3600e3).toISOString().slice(0, 16),
+    titre: txt(d.titre, 200), texte: txt(d.texte, 5000), media: txt(d.media, 500),
+    source: SOURCES.includes(d.source) ? d.source : 'manuel',
+    // Essai non public par défaut. « reel » ne s'obtient QUE par la confirmation explicite (api/file.js).
+    mode: ancien && ancien.mode === 'reel' ? 'reel' : 'essai',
+    statut: STATUTS.includes(d.statut) ? d.statut : 'brouillon',
+    resultat: ancien ? ancien.resultat || null : null,
+    cree: ancien ? ancien.cree : new Date().toISOString(),
+  };
+  if (it.source !== 'manuel' && !(marque === 'at' && reseau === 'fb')) it.source = 'manuel';
+  if (marque === 'bd') { if (['programme', 'publie', 'essai_ok'].includes(it.statut)) it.statut = 'a_valider'; it.mode = 'essai'; }
+  else if (!auto && it.statut === 'programme') it.statut = 'manuel';          // paquet prêt : le robot n'y touche pas
+  // Les statuts d'exécution ne se posent pas à la main
+  if (['publie', 'essai_ok', 'echec', 'saute', 'retire'].includes(it.statut) && !(ancien && ancien.statut === it.statut)) it.statut = auto ? 'programme' : 'manuel';
+  // Un élément déjà publié ou en essai réussi reste tel quel (le robot ne le rejoue pas) ; pour rejouer : repasser en « programmé ».
+  if (ancien && ancien.statut !== it.statut && it.statut === 'programme') it.resultat = null;
+  return it;
+}

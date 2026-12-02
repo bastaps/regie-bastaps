@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#17120d">
+<title>Régie — centre de commande des réseaux</title>
+<link rel="stylesheet" href="/assets/regie.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><strong>Régie</strong><span>Algeria Tech · Algerian Mosaic · Bab Djdid</span></div>
+  <nav id="tabs" role="tablist">
+    <button data-tab="today" class="on">Aujourd'hui</button>
+    <button data-tab="cal">Calendrier</button>
+    <button data-tab="file">File</button>
+    <button data-tab="liens">Comptes &amp; liens</button>
+    <button data-tab="rapport">Rapport</button>
+  </nav>
+  <button id="logout" class="ghost">Déconnexion</button>
+</header>
+
+<main>
+  <div id="msg" class="msg" hidden></div>
+
+  <section id="p-today"></section>
+
+  <section id="p-cal" hidden>
+    <div class="bar">
+      <button id="prev" class="ghost">‹</button><h2 id="mois"></h2><button id="next" class="ghost">›</button>
+      <button id="auj" class="ghost">Ce mois-ci</button>
+      <span class="sp"></span>
+      <select id="fMarque"></select><select id="fReseau"></select>
+      <button id="remplir" class="ghost">Pré-remplir le mois (Algeria Tech · Facebook)</button>
+    </div>
+    <p class="aide">Glissez une pastille sur un autre jour pour la déplacer. Cliquez sur un jour vide pour ajouter. Heures = heure d'Alger. Une publication « programmée » en essai crée un brouillon <b>invisible</b> sur la Page.</p>
+    <div id="grille" class="grille"></div>
+  </section>
+
+  <section id="p-file" hidden>
+    <div class="bar"><h2>File de publication</h2><span class="sp"></span>
+      <select id="fStatut"></select>
+      <button id="nouveau" class="ghost">+ Nouvelle publication</button>
+      <button id="progAll" class="ghost">Programmer les brouillons filtrés</button></div>
+    <div id="liste"></div>
+  </section>
+
+  <section id="p-liens" hidden></section>
+  <section id="p-rapport" hidden></section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="fm">
+    <h3 id="dTitre">Publication</h3>
+    <div class="grid2">
+      <label>Marque<select id="dMarque"></select></label>
+      <label>Réseau<select id="dReseau"></select></label>
+      <label>Date et heure (Alger)<input id="dDate" type="datetime-local"></label>
+      <label>Source<select id="dSource"></select></label>
+    </div>
+    <label>Titre<input id="dTitreIt" maxlength="200"></label>
+    <label>Légende / texte<textarea id="dTexte" rows="5" maxlength="5000"></textarea></label>
+    <label>Média (lien public .mp4 / image)<input id="dMedia" maxlength="500" placeholder="https://…"></label>
+    <div class="grid2">
+      <label>Statut<select id="dStatut"></select></label>
+      <label>Mode<input id="dMode" readonly></label>
+    </div>
+    <p id="dInfo" class="aide"></p>
+    <div class="acts">
+      <button type="button" id="dCopier" class="ghost">Copier la légende</button>
+      <button type="button" id="dReel" class="danger" hidden>Autoriser la publication réelle…</button>
+      <button type="button" id="dSupp" class="ghost">Supprimer / retirer</button>
+      <span class="sp"></span>
+      <button type="button" id="dAnnuler" class="ghost">Fermer</button>
+      <button type="submit" id="dOk">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/assets/regie.js"></script>
+</body>
+</html>

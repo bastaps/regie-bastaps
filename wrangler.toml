@@ -1,0 +1,9 @@
+name = "regie-bastaps"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+# Le KV « REGIE » (file de publication, liens, états des comptes) est créé par tools/mise-en-route.js ;
+# son identifiant s'ajoute ici ensuite :
+# [[kv_namespaces]]
+# binding = "REGIE"
+# id = "..."

@@ -1,0 +1,59 @@
+name: Régie — exécuter les publications programmées
+
+# Copie à placer dans bastaps/algeria-tech-moteur/.github/workflows/ (secrets : FB_PAGE_TOKEN, FB_PAGE_ID,
+# SITE_DEPLOY_KEY, REGIE_EXEC_KEY). Le robot ne fait que ce que la Régie lui demande : publications échues,
+# non publiques tant que l'élément n'est pas en mode « réel » (décision de l'utilisateur dans la Régie).
+on:
+  schedule:
+    - cron: "3,18,33,48 * * * *"      # GitHub peut retarder de quelques minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: facebook-articles
+  cancel-in-progress: false
+
+jobs:
+  executer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Dépôt du site (scripts Facebook, historique)
+        uses: actions/checkout@v4
+        with:
+          repository: bastaps/algeria-tech
+          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
+          fetch-depth: 1
+
+      - name: Dépôt de la Régie (exécuteur)
+        uses: actions/checkout@v4
+        with:
+          repository: bastaps/regie-bastaps
+          path: regie
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Exécution
+        env:
+          REGIE_URL: https://regie-bastaps.pages.dev
+          REGIE_EXEC_KEY: ${{ secrets.REGIE_EXEC_KEY }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+        run: python regie/executor/executer.py
+
+      - name: Historique (publications réelles seulement)
+        run: |
+          if [ -n "$(git status --porcelain data/facebook-history.json)" ]; then
+            git config user.name "actions-user"
+            git config user.email "actions@github.com"
+            git add data/facebook-history.json
+            git commit -q -m "[CF-Pages-Skip] Auto: historique Facebook (Régie) [$(date -u +%H:%M) UTC]" || exit 0
+            for i in 1 2 3; do
+              git pull --rebase -q origin main && git push -q origin HEAD:main && break
+              sleep 5
+            done
+          fi
