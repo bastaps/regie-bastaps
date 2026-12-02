@@ -169,6 +169,7 @@ function remplir() {
     var k = an + '-' + pad(mo + 1) + '-' + pad(j); if (k < auj) continue;
     CRENEAUX.forEach(function (c) {
       var d = k + 'T' + c[0];
+      if (d < alger().toISOString().slice(0, 16)) return;                                  // jamais de créneau déjà passé
       if (!S.items.some(function (i) { return i.marque === 'at' && i.reseau === 'fb' && i.date === d && i.source === c[1]; })) neufs.push({ marque: 'at', reseau: 'fb', date: d, source: c[1], titre: '', texte: '', media: '', statut: 'brouillon' });
     });
   }
@@ -184,6 +185,7 @@ function remplirAutres() {
     var k = an + '-' + pad(mo + 1) + '-' + pad(j); if (k < auj) continue;
     C.forEach(function (c) {
       var d = k + 'T' + c[1];
+      if (d < alger().toISOString().slice(0, 16)) return;                                  // jamais de créneau déjà passé
       if (!S.items.some(function (i) { return i.marque === 'at' && i.reseau === c[0] && i.date === d && i.source === c[2]; })) neufs.push({ marque: 'at', reseau: c[0], date: d, source: c[2], titre: '', texte: '', media: '', statut: 'brouillon' });
     });
   }
