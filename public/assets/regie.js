@@ -35,7 +35,7 @@ function aujISO() { return alger().toISOString().slice(0, 10); }
 function msg(t, cls) { var m = $('msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); m.hidden = !t; if (t) clearTimeout(msg.t), msg.t = setTimeout(function () { m.hidden = true; }, 6000); }
 function api(m, url, body) {
   return fetch(url, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
-    .then(function (r) { if (r.status === 401) { location.href = '/login.html'; throw new Error('401'); } return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || r.status); return d; }); });
+    .then(function (r) { if (r.status === 401) { location.href = '/login'; throw new Error('401'); } return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || r.status); return d; }); });
 }
 function charger() {
   return Promise.all([api('GET', '/api/file'), api('GET', '/api/liens')]).then(function (r) {
@@ -181,7 +181,7 @@ function init() {
   opts($('dMarque'), MARQUES); opts($('dReseau'), RESEAUX); opts($('dSource'), SOURCES); opts($('dStatut'), { brouillon: STATUTS.brouillon, programme: STATUTS.programme, a_valider: STATUTS.a_valider, manuel: STATUTS.manuel, fait: STATUTS.fait, publie: STATUTS.publie, essai_ok: STATUTS.essai_ok, echec: STATUTS.echec, saute: STATUTS.saute, retrait: STATUTS.retrait, retire: STATUTS.retire });
   opts($('fMarque'), MARQUES, 'Toutes les marques'); opts($('fReseau'), RESEAUX, 'Tous les réseaux'); opts($('fStatut'), STATUTS, 'Tous les états');
   $('tabs').onclick = function (e) { var t = e.target.dataset.tab; if (!t) return; S.tab = t; [].forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.tab === t); }); ['today', 'cal', 'file', 'liens', 'rapport'].forEach(function (x) { $('p-' + x).hidden = x !== t; }); rendu(); };
-  $('logout').onclick = function () { api('POST', '/api/logout').then(function () { location.href = '/login.html'; }); };
+  $('logout').onclick = function () { api('POST', '/api/logout').then(function () { location.href = '/login'; }); };
   $('prev').onclick = function () { S.mois = new Date(S.mois.getFullYear(), S.mois.getMonth() - 1, 1); rCal(); };
   $('next').onclick = function () { S.mois = new Date(S.mois.getFullYear(), S.mois.getMonth() + 1, 1); rCal(); };
   $('auj').onclick = function () { S.mois = new Date(); rCal(); };
