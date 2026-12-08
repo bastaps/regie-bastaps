@@ -56,6 +56,12 @@ dialog h3 { margin:0 0 4px; }
 .links a { border:1px solid var(--line); border-radius:8px; padding:5px 10px; text-decoration:none; color:var(--text); font-size:.82rem; }
 .links a:hover { border-color:var(--accent); }
 .mx td input { padding:5px 8px; font-size:.8rem; } .mx td select { padding:4px 6px; font-size:.78rem; }
+.prev video, .prev img { max-width:100%; max-height:240px; border-radius:10px; margin-top:8px; display:block; background:#000; }
+.pret { margin-top:10px; padding:8px 12px; border-radius:10px; border:1px solid var(--ok); color:var(--ok); font-weight:600; font-size:.85rem; }
+.pret.att { border-color:var(--accent); color:var(--accent); }
+.pret.bad { border-color:var(--bad); color:var(--bad); }
+.regles label { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:.85rem; color:var(--text); }
+.regles input { width:auto; }
 .badge { font-size:.68rem; padding:1px 7px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
 .badge.auto { color:var(--ok); border-color:var(--ok); } .badge.lock { color:var(--bd); border-color:var(--bd); }
 .kpi { display:flex; gap:10px; flex-wrap:wrap; } .kpi div { background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:10px 16px; min-width:110px; }

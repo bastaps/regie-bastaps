@@ -24,8 +24,10 @@ def regie(methode, chemin, corps=None):
         return json.load(r)
 
 
-def rapport(it, statut, msg, post=None, paquet=None):
+def rapport(it, statut, msg, post=None, paquet=None, cid=None):
     corps = {"id": it["id"], "statut": statut, "msg": msg[:380]}
+    if cid:
+        corps["cid"] = cid
     if post:
         corps["post"] = post
     if paquet:
@@ -107,14 +109,29 @@ def traiter(it):
         code, sortie = lancer(["--supprimer", post])
         return rapport(it, "retire" if code == 0 else "echec", "Retirée de la Page." if code == 0 else "Retrait impossible : " + sortie[-200:])
     if it["source"] in ("article", "flash", "express"):
-        args = ["--type", it["source"], "--creneau", str(creneau(it))] + ([] if reel else ["--brouillon"])
+        fige = bool((it.get("texte") or "").strip() and (it.get("media") or "").strip() and it.get("cid"))
+        if fige:
+            # Contenu affiché dans la fiche : publié TEL QUEL (texte, média, identité), jamais re-choisi à l'exécution.
+            with open("regie_texte.txt", "w", encoding="utf-8") as f:
+                f.write(it["texte"])
+            args = ["--type", it["source"], "--fixe", "--ident", it["cid"], "--media-url", it["media"],
+                    "--genre", it.get("genre") or ("video" if re.search(r"\.(mp4|mov|webm)(\?|$)", it["media"], re.I) else "photo"),
+                    "--texte-fichier", "regie_texte.txt", "--categorie", it.get("cat") or ""] + ([] if reel else ["--brouillon"])
+        else:
+            # Créneau récurrent sans contenu figé : le robot prend le meilleur contenu du site à l'heure dite.
+            args = ["--type", it["source"], "--creneau", str(creneau(it))] + ([] if reel else ["--brouillon"])
+            if it.get("deja"):
+                args += ["--deja", ",".join(str(x) for x in it["deja"])]
+        if fige and it.get("deja"):
+            args += ["--deja", ",".join(str(x) for x in it["deja"])]
         code, sortie = lancer(args)
         if code == 2:
-            return rapport(it, "saute", "Rien de neuf à publier pour ce créneau.")
+            return rapport(it, "saute", "Contenu déjà publié : rien republié." if fige else "Rien de neuf à publier pour ce créneau.")
         m = re.search(r"Publication : (\S+)", sortie)
         if code != 0 or not m:
             return rapport(it, "echec", "Échec : " + re.sub(r"\s+", " ", sortie)[-250:])
-        return rapport(it, "publie" if reel else "essai_ok", "Publié sur la Page." if reel else "Essai non public créé.", m.group(1))
+        ident = re.search(r"Type : \w+ \| (\S+) \|", sortie)
+        return rapport(it, "publie" if reel else "essai_ok", "Publié sur la Page." if reel else "Essai non public créé.", m.group(1), cid=ident.group(1) if ident else None)
     # Publication manuelle : texte + média (URL) saisis dans la Régie
     sys.path.insert(0, os.path.dirname(SCRIPT))
     import publier_facebook as fb

@@ -37,6 +37,7 @@
       <button id="reelMois" class="danger">Réel pour tout le mois (Facebook)…</button>
     </div>
     <p class="aide">Glissez une pastille sur un autre jour pour la déplacer. Cliquez sur un jour vide pour ajouter. Heures = heure d'Alger. Une publication « programmée » en essai crée un brouillon <b>invisible</b> sur la Page.</p>
+    <div id="regles" class="card"></div>
     <div id="grille" class="grille"></div>
   </section>
 
@@ -64,10 +65,12 @@
     <label>Titre<input id="dTitreIt" maxlength="200"></label>
     <label>Légende / texte<textarea id="dTexte" rows="5" maxlength="5000"></textarea></label>
     <label>Média (lien public .mp4 / image)<input id="dMedia" maxlength="500" placeholder="https://…"></label>
+    <div id="dPrev" class="prev"></div>
     <div class="grid2">
       <label>Statut<select id="dStatut"></select></label>
       <label>Mode<input id="dMode" readonly></label>
     </div>
+    <div id="dPret" class="pret" hidden></div>
     <p id="dInfo" class="aide"></p>
     <div class="acts">
       <button type="button" id="dCopier" class="ghost">Copier la légende</button>

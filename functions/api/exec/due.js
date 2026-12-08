@@ -1,6 +1,7 @@
 // Point d'accès de l'exécuteur GitHub : ce qui est à faire maintenant (clé X-Exec-Key obligatoire).
 import { json, requireExec } from '../../_lib/auth.js';
 import { lireFile, AUTO } from '../../_lib/file.js';
+import { DEJA_PUBLIES } from '../../_lib/contenu.js';
 export async function onRequestGet({ request, env }) {
   const g = await requireExec(request, env); if (g.error) return g.error;
   const maintenant = new Date().toISOString().slice(0, 16);              // UTC
@@ -14,7 +15,11 @@ export async function onRequestGet({ request, env }) {
     if (it.statut === 'retrait') return true;
     return it.statut === 'programme' && echu(it);
   }).slice(0, 10).map(it => {
-    if (AUTO.has(it.marque + ':' + it.reseau)) return it;
+    if (AUTO.has(it.marque + ':' + it.reseau)) {
+      // contenus déjà publiés (Régie + avant la Régie) : le robot ne les republie jamais
+      const deja = [...(DEJA_PUBLIES[it.source] || []), ...file.filter(x => x.cid && x.source === it.source && x.statut === 'publie' && x.id !== it.id).map(x => x.cid)];
+      return { ...it, deja };
+    }
     // identifiants déjà préparés pour ce réseau (évite de proposer deux fois le même contenu)
     const deja = file.filter(x => x.reseau === it.reseau && x.source === it.source && x.resultat && x.resultat.paquet).map(x => x.resultat.paquet.id);
     return { ...it, action: 'preparer', deja };

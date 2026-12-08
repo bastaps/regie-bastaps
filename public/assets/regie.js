@@ -24,7 +24,7 @@ var OUTILS = [
   ['TikTok Studio', 'https://www.tiktok.com/tiktokstudio'],
   ['Search Console', 'https://search.google.com/search-console']
 ];
-var S = { items: [], liens: null, mois: new Date(), tab: 'today', fM: '', fR: '', fS: '' };
+var S = { items: [], liens: null, regles: {}, mois: new Date(), tab: 'today', fM: '', fR: '', fS: '' };
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var pad = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -38,8 +38,8 @@ function api(m, url, body) {
     .then(function (r) { if (r.status === 401) { location.href = '/login'; throw new Error('401'); } return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || r.status); return d; }); });
 }
 function charger() {
-  return Promise.all([api('GET', '/api/file'), api('GET', '/api/liens')]).then(function (r) {
-    S.items = r[0].items; S.liens = r[1].liens || JSON.parse(JSON.stringify(LIENS_DEFAUT)); rendu();
+  return Promise.all([api('GET', '/api/file'), api('GET', '/api/liens'), api('GET', '/api/regles')]).then(function (r) {
+    S.items = r[0].items; S.liens = r[1].liens || JSON.parse(JSON.stringify(LIENS_DEFAUT)); S.regles = r[2].regles || {}; rendu();
   }).catch(function (e) { if (e.message !== '401') msg('Chargement impossible : ' + e.message, 'bad'); });
 }
 function sauver(its) { return api('POST', '/api/file', { items: its }).then(function () { return charger(); }); }
@@ -49,7 +49,8 @@ function filtrer() { return S.items.filter(function (i) { return (!S.fM || i.mar
 function nomIt(i) { return i.titre || (i.source !== 'manuel' ? SOURCES[i.source] : '(sans titre)'); }
 function heure(i) { return i.date.slice(11, 16); }
 var pm = function (i) { return '<span class="pm ' + i.marque + '">' + MARQUES[i.marque].split(' ')[0] + '</span> · ' + RESEAUX[i.reseau]; };
-var st = function (i) { return '<span class="st ' + i.statut + '">' + STATUTS[i.statut] + (i.mode === 'reel' && i.statut === 'programme' ? ' · RÉEL' : '') + '</span>'; };
+var pret = function (i) { return i.source !== 'manuel' && i.texte && i.media && i.cid && ['brouillon', 'programme'].indexOf(i.statut) >= 0; };
+var st = function (i) { return '<span class="st ' + i.statut + '">' + STATUTS[i.statut] + (i.mode === 'reel' && i.statut === 'programme' ? ' · RÉEL' : '') + (pret(i) ? ' · prêt' : '') + '</span>'; };
 
 // ---------- Aujourd'hui
 function rTodayHtml() {
@@ -93,7 +94,7 @@ function rCal() {
         return '<button class="chip ' + i.marque + '" ' + (fixe ? '' : 'draggable="true" ') + 'data-ed="' + i.id + '" title="' + esc(MARQUES[i.marque] + ' · ' + RESEAUX[i.reseau] + ' · ' + STATUTS[i.statut] + ' — ' + nomIt(i)) + '">' + heure(i) + ' ' + RESEAUX[i.reseau].slice(0, 2).toUpperCase() + ' ' + esc(nomIt(i)) + '</button>';
       }).join('') + '</div>';
   }
-  $('grille').innerHTML = h;
+  $('grille').innerHTML = h; rRegles();
 }
 
 // ---------- File
@@ -140,14 +141,47 @@ function ouvrir(it) {
   var pq = it.resultat && it.resultat.paquet;
   $('dTitreIt').value = (pq ? pq.titre : it.titre) || ''; $('dTexte').value = (pq ? pq.texte : it.texte) || ''; $('dMedia').value = (pq ? pq.media : it.media) || '';
   $('dStatut').value = it.statut; $('dMode').value = it.mode === 'reel' ? 'RÉEL (public)' : 'Essai non public';
+  fill = { cid: it.cid || '', cat: it.cat || '', genre: it.genre || '' };
   majFiche(); $('dlg').showModal();
+  if (it.source !== 'manuel' && !it.texte && !it.media && !pq) remplirContenu(); else majPret();
+}
+
+/* ---------- remplissage automatique : contenu RÉEL le plus récent du site pour la source choisie ---------- */
+var fill = { cid: '', cat: '', genre: '' }, fillSeq = 0;
+function creneauDe() { var h = parseInt(($('dDate').value || '08:00').slice(11, 13), 10); return h <= 10 ? 8 : h <= 15 ? 14 : 18; }
+function apercu() {
+  var u = $('dMedia').value.trim(), box = $('dPrev'); box.innerHTML = '';
+  if (!/^https?:\/\//.test(u)) return;
+  var video = fill.genre === 'video' || /\.(mp4|mov|webm)(\?|$)/i.test(u);
+  var el = document.createElement(video ? 'video' : 'img'); el.src = u; if (video) { el.controls = true; el.muted = true; el.preload = 'metadata'; el.playsInline = true; } else el.alt = 'aperçu';
+  el.onerror = function () { box.innerHTML = '<span class="aide">Aperçu indisponible (le lien reste valable pour la publication).</span>'; };
+  box.appendChild(el);
+}
+function majPret() {
+  var p = $('dPret'), src = $('dSource').value, ok = src !== 'manuel' && $('dTexte').value.trim() && $('dMedia').value.trim() && fill.cid;
+  apercu();
+  if (!ok) { p.hidden = true; return; }
+  p.hidden = false; p.className = 'pret';
+  p.textContent = cur && cur.mode === 'reel' ? '✅ Prêt — publication RÉELLE prévue à l\'heure indiquée : exactement ce contenu sera publié.' : '✅ Prêt — un clic pour publier : « Autoriser la publication réelle… » (mode actuel : essai non public).';
+}
+function remplirContenu() {
+  var src = $('dSource').value; if (src === 'manuel') { majPret(); return; }
+  var seq = ++fillSeq, p = $('dPret'); p.hidden = false; p.className = 'pret att'; p.textContent = '⏳ Lecture du contenu le plus récent du site…';
+  api('GET', '/api/contenu?source=' + src + '&creneau=' + creneauDe() + (cur && cur.id ? '&ignorer=' + cur.id : '')).then(function (c) {
+    if (seq !== fillSeq) return;
+    $('dTitreIt').value = c.titre; $('dTexte').value = c.texte; $('dMedia').value = c.media; fill = { cid: c.cid, cat: c.cat || '', genre: c.genre };
+    majFiche(); majPret();
+  }).catch(function (e) {
+    if (seq !== fillSeq || e.message === '401') return;
+    p.hidden = false; p.className = 'pret bad'; p.textContent = '✗ ' + e.message + ' Vous pouvez saisir titre, légende et média à la main.';
+  });
 }
 function majFiche() {
   var m = $('dMarque').value, r = $('dReseau').value, a = AUTO[m + ':' + r];
   var src = $('dSource'); if (m !== 'at') { src.value = 'manuel'; src.disabled = true; } else src.disabled = false;
   var man = src.value === 'manuel';
-  $('dTexte').disabled = !man; $('dMedia').disabled = !man; $('dTitreIt').disabled = !man && false;
-  $('dReel').hidden = !(cur && cur.id && a && m !== 'bd' && cur.statut !== 'publie' && cur.mode !== 'reel');
+  $('dTexte').disabled = false; $('dMedia').disabled = false; $('dTitreIt').disabled = false;           // toujours modifiables : le contenu affiché est celui qui sera publié
+  $('dReel').hidden = !(cur && a && m !== 'bd' && cur.statut !== 'publie' && cur.mode !== 'reel');
   var i = [];
   if (m === 'bd') i.push('Bab Djdid : jamais d\'envoi automatique. L\'élément reste « à valider » ; vous publiez vous-même depuis YouTube Studio.');
   else if (!a) i.push('Ce réseau n\'est pas encore automatique : la Régie prépare le paquet (légende à copier, studio à ouvrir) et vous publiez à la main puis cliquez « Fait ».');
@@ -156,7 +190,7 @@ function majFiche() {
   $('dInfo').textContent = i.join(' ');
 }
 function lire() {
-  return { id: cur && cur.id || undefined, marque: $('dMarque').value, reseau: $('dReseau').value, date: $('dDate').value, source: $('dSource').value, titre: $('dTitreIt').value, texte: $('dTexte').value, media: $('dMedia').value, statut: $('dStatut').value };
+  return { id: cur && cur.id || undefined, marque: $('dMarque').value, reseau: $('dReseau').value, date: $('dDate').value, source: $('dSource').value, titre: $('dTitreIt').value, texte: $('dTexte').value, media: $('dMedia').value, statut: $('dStatut').value, cid: fill.cid, cat: fill.cat, genre: fill.genre };
 }
 function trouver(id) { return S.items.filter(function (i) { return i.id === id; })[0]; }
 function neufA(j, h) { return { marque: S.fM || 'at', reseau: S.fR || 'fb', date: j + 'T' + (h || '08:00'), source: 'manuel', titre: '', texte: '', media: '', statut: 'brouillon', mode: 'essai' }; }
@@ -202,6 +236,25 @@ function reelMois() {
   api('POST', '/api/file', { reel: { ids: l.map(function (i) { return i.id; }), confirmation: 'PUBLIER EN REEL' } }).then(function (r) { msg(r.modifies + ' publications autorisées en réel.', 'ok'); return charger(); });
 }
 
+
+// ---------- Réglages d'automatisation : créneaux récurrents publiés en réel SANS clic (activés par l'utilisateur) ----------
+var CRENEAUX_AUTO = [['article:08:00', 'Article 8 h'], ['article:14:00', 'Article 14 h'], ['article:18:00', 'Article 18 h'], ['flash:08:30', 'Flash Info 8 h 30'], ['express:13:30', 'L\'info en 30 s 13 h 30']];
+function rRegles() {
+  var h = '<h2>Publication automatique (Facebook Algeria Tech)</h2><p class="aide">Par défaut, <b>rien n\'est public</b>. Cochez un créneau récurrent pour que le robot publie <b>en réel, sans clic</b>, le meilleur contenu du site à chaque heure dite (un seul réglage, vous gardez la main : décochez pour revenir à l\'essai). Bab Djdid reste toujours manuel.</p><div class="regles">';
+  CRENEAUX_AUTO.forEach(function (c) { h += '<label><input type="checkbox" data-regle="' + c[0] + '"' + (S.regles[c[0]] ? ' checked' : '') + '> ' + c[1] + ' — publier en réel automatiquement' + (S.regles[c[0]] ? ' <b style="color:var(--bad)">(ACTIF)</b>' : '') + '</label>'; });
+  $('regles').innerHTML = h + '</div>';
+}
+document.addEventListener('change', function (e) {
+  var c = e.target.closest && e.target.closest('[data-regle]'); if (!c) return;
+  var cle = c.dataset.regle, actif = c.checked, conf = '';
+  if (actif) {
+    conf = prompt('ATTENTION : à partir de maintenant, ' + cle.replace(':', ' à ').replace(/^(article|flash|express)/, function (m) { return { article: 'les articles', flash: 'le Flash Info', express: 'L\'info en 30 s' }[m]; }) + ' seront publiés EN PUBLIC sur la Page Facebook Algeria Tech, automatiquement et sans clic.\nPour confirmer, tapez exactement : PUBLIER EN REEL');
+    if (conf !== 'PUBLIER EN REEL') { c.checked = false; return msg('Annulé : ce créneau reste en essai non public.', 'bad'); }
+  }
+  api('POST', '/api/regles', { cle: cle, actif: actif, confirmation: conf }).then(function (r) { S.regles = r.regles; msg(actif ? 'Créneau activé : publication réelle automatique (' + r.modifies + ' élément(s) déjà programmé(s) passés en réel).' : 'Créneau désactivé : retour à l\'essai non public.', 'ok'); return charger(); })
+    .catch(function (x) { c.checked = !actif; msg(x.message, 'bad'); });
+});
+
 // ---------- Événements
 function init() {
   opts($('dMarque'), MARQUES); opts($('dReseau'), RESEAUX); opts($('dSource'), SOURCES); opts($('dStatut'), { brouillon: STATUTS.brouillon, programme: STATUTS.programme, a_valider: STATUTS.a_valider, manuel: STATUTS.manuel, pret: STATUTS.pret, fait: STATUTS.fait, publie: STATUTS.publie, essai_ok: STATUTS.essai_ok, echec: STATUTS.echec, saute: STATUTS.saute, retrait: STATUTS.retrait, retire: STATUTS.retire });
@@ -229,10 +282,18 @@ function init() {
     api('DELETE', '/api/file?id=' + cur.id).then(function (r) { $('dlg').close(); msg(r.retrait ? 'Retrait demandé : le robot supprimera la publication au prochain passage.' : 'Supprimé.', 'ok'); return charger(); });
   };
   $('dReel').onclick = function () {
-    var t = prompt('ATTENTION : cet élément sera publié EN PUBLIC sur la Page Facebook à l\'heure prévue.\nPour confirmer, tapez exactement : PUBLIER EN REEL');
+    var it = lire();
+    if (it.source !== 'manuel' && !(it.texte.trim() && it.media.trim())) return msg('Attendez le remplissage du contenu (ou saisissez légende et média) avant de publier.', 'bad');
+    var t = prompt('ATTENTION : EXACTEMENT ce contenu sera publié EN PUBLIC sur la Page Facebook Algeria Tech à l\'heure indiquée (' + it.date.replace('T', ' ') + ', heure d\'Alger ; si elle est passée : au prochain passage du robot, sous ~15 minutes).\n\n' + (it.titre || it.texte).slice(0, 140) + '\n\nPour confirmer, tapez exactement : PUBLIER EN REEL');
     if (t !== 'PUBLIER EN REEL') return msg('Annulé : l\'élément reste en essai non public.', 'bad');
-    api('POST', '/api/file', { reel: { ids: [cur.id], confirmation: 'PUBLIER EN REEL' } }).then(function () { $('dlg').close(); msg('Mode réel autorisé pour cet élément.', 'ok'); return charger(); });
+    it.statut = 'programme';
+    api('POST', '/api/file', { items: [it] }).then(function (r) { return api('POST', '/api/file', { reel: { ids: [r.items[0].id], confirmation: 'PUBLIER EN REEL' } }); })
+      .then(function () { $('dlg').close(); msg('Mode réel autorisé : ce contenu sera publié à l\'heure indiquée (robot toutes les ~15 minutes).', 'ok'); return charger(); })
+      .catch(function (x) { msg(x.message, 'bad'); });
   };
+  $('dSource').addEventListener('change', function () { fill = { cid: '', cat: '', genre: '' }; $('dTitreIt').value = ''; $('dTexte').value = ''; $('dMedia').value = ''; remplirContenu(); });
+  $('dMedia').addEventListener('input', function () { fill.genre = ''; apercu(); });
+  $('dDate').addEventListener('change', function () { if ($('dSource').value === 'article' && !cur.id) remplirContenu(); });
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-ed],[data-add],[data-copy],[data-copyt],[data-fait],#svLiens'); if (!t) return;
     if (t.dataset.ed) { var it = trouver(t.dataset.ed); if (it) ouvrir(it); }

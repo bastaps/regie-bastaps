@@ -16,7 +16,10 @@ export const ecrireFile = (env, f) => env.REGIE.put('file', JSON.stringify(f));
 const txt = (v, n) => String(v == null ? '' : v).slice(0, n);
 
 // Normalise un élément reçu de la page. Le statut et le mode sont recadrés ici : le navigateur ne décide de rien.
-export function nettoyer(d, ancien) {
+export const cleRegle = (it) => it.source + ':' + String(it.date).slice(11, 16);   // ex. « flash:08:30 »
+export async function lireRegles(env) { try { return JSON.parse(await env.REGIE.get('regles') || '{}') || {}; } catch (_) { return {}; } }
+
+export function nettoyer(d, ancien, regles) {
   const marque = MARQUES.includes(d.marque) ? d.marque : 'at';
   const reseau = RESEAUX.includes(d.reseau) ? d.reseau : 'fb';
   const auto = AUTO.has(marque + ':' + reseau);
@@ -26,9 +29,10 @@ export function nettoyer(d, ancien) {
     // date saisie = heure d'Alger (UTC+1)
     date: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.date || '') ? d.date : new Date(Date.now() + 3600e3).toISOString().slice(0, 16),
     titre: txt(d.titre, 200), texte: txt(d.texte, 5000), media: txt(d.media, 500),
+    cid: txt(d.cid, 40), cat: txt(d.cat, 40), genre: d.genre === 'video' || d.genre === 'photo' ? d.genre : '',   // identité du contenu réel affiché (anti-doublon)
     source: SOURCES.includes(d.source) ? d.source : 'manuel',
     // Essai non public par défaut. « reel » ne s'obtient QUE par la confirmation explicite (api/file.js).
-    mode: ancien && ancien.mode === 'reel' ? 'reel' : 'essai',
+    mode: ancien && ancien.mode === 'reel' ? 'reel' : 'essai',    // « reel » : confirmation explicite, ou règle automatique activée par l'utilisateur (voir ci-dessous)
     statut: STATUTS.includes(d.statut) ? d.statut : 'brouillon',
     resultat: ancien ? ancien.resultat || null : null,
     cree: ancien ? ancien.cree : new Date().toISOString(),
@@ -41,5 +45,7 @@ export function nettoyer(d, ancien) {
   if (['publie', 'essai_ok', 'echec', 'saute', 'retire', 'pret'].includes(it.statut) && !(ancien && ancien.statut === it.statut)) it.statut = auto ? 'programme' : 'manuel';
   // Un élément déjà publié ou en essai réussi reste tel quel (le robot ne le rejoue pas) ; pour rejouer : repasser en « programmé ».
   if (ancien && ancien.statut !== it.statut && it.statut === 'programme') it.resultat = null;
+  // Règle automatique activée par l'utilisateur pour ce créneau récurrent (Facebook Algeria Tech uniquement, jamais Bab Djdid)
+  if (!ancien && regles && marque === 'at' && reseau === 'fb' && it.source !== 'manuel' && regles[cleRegle(it)]) it.mode = 'reel';
   return it;
 }

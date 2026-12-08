@@ -9,6 +9,7 @@ export async function onRequestPost({ request, env }) {
   if (!it) return json({ error: 'Introuvable.' }, 404);
   if (!['publie', 'essai_ok', 'echec', 'saute', 'retire', 'pret'].includes(b.statut)) return json({ error: 'Statut invalide.' }, 400);
   it.statut = b.statut;
+  if (b.cid) it.cid = String(b.cid).slice(0, 40);
   it.resultat = { ...(it.resultat || {}), msg: String(b.msg || '').slice(0, 400), ts: new Date().toISOString(),
     ...(b.post ? { post: String(b.post).slice(0, 80) } : {}),
     ...(b.paquet ? { paquet: { id: String(b.paquet.id || '').slice(0, 40), titre: String(b.paquet.titre || '').slice(0, 200), texte: String(b.paquet.texte || '').slice(0, 5000),
