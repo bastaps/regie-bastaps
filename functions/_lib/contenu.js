@@ -30,6 +30,7 @@ function note(a, creneau, maintenant) {
   if (EXCLUS.test((a.titre || '') + ' ' + (a.tags || []).join(' ')) || !a.extrait || !(a.video || a.image)) return null;
   let s = -((maintenant - t) / 3600e3) / 12;
   s += 2 * !!a.video;
+  s += a.position === '1' ? 10 : a.position === '2' ? 9 : 0;                 // « En Une » du site (position 1 ou 2, valable 48 h) : prioritaire
   if (creneau <= 10) s += 4 * c.includes('Algérie') + 2 * c.includes('Télécoms') + 2 * c.includes('Mobile');
   else {
     s += 3 * c.includes('IA') + 2 * c.includes('Entreprises') + 2 * c.includes('Innovation') + 2 * c.includes('Monde');
