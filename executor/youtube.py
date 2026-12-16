@@ -1,0 +1,89 @@
+"""Envoi YouTube de la chaîne « Algeria Tech by Basta » (jamais Algerian Mosaic) — stdlib uniquement.
+
+Secrets GitHub (dépôt moteur) : YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, et YT_CHANNEL_ID (garde-fou :
+l'envoi est refusé si le jeton ne correspond pas à cette chaîne). Aucun jeton n'est jamais affiché.
+Visibilité : « essai » = PRIVÉE (visible du seul propriétaire) ; « reel » = PUBLIQUE (décision de l'utilisateur dans la Régie).
+"""
+import json, os, re, tempfile, urllib.error, urllib.parse, urllib.request
+
+UA = {"User-Agent": "Mozilla/5.0"}
+API = "https://www.googleapis.com/youtube/v3/"
+
+
+class YtErreur(Exception):
+    pass
+
+
+def configure():
+    return all(os.environ.get(k) for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN", "YT_CHANNEL_ID"))
+
+
+def _json(req, timeout=60):
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode("utf-8", "replace")).get("error", "")
+            msg = msg.get("message", msg) if isinstance(msg, dict) else msg
+        except Exception:
+            msg = ""
+        raise YtErreur(f"HTTP {e.code} {str(msg)[:160]}")
+
+
+def access_token():
+    data = urllib.parse.urlencode({"client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
+                                   "refresh_token": os.environ["YT_REFRESH_TOKEN"], "grant_type": "refresh_token"}).encode()
+    return _json(urllib.request.Request("https://oauth2.googleapis.com/token", data=data))["access_token"]
+
+
+def verifier_chaine(tok):
+    """Refuse l'envoi si le jeton n'appartient pas à la chaîne attendue (jamais Algerian Mosaic ni Bab Djdid)."""
+    r = _json(urllib.request.Request(API + "channels?part=id,snippet&mine=true", headers={"Authorization": "Bearer " + tok}))
+    ids = [(i["id"], i["snippet"]["title"]) for i in r.get("items", [])]
+    if os.environ["YT_CHANNEL_ID"] not in [i[0] for i in ids]:
+        raise YtErreur("Le jeton YouTube ne correspond pas à la chaîne Algeria Tech : envoi refusé.")
+    return ids[0][1]
+
+
+def telecharger(url):
+    fd, chemin = tempfile.mkstemp(suffix=".mp4")
+    with os.fdopen(fd, "wb") as f, urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+        while True:
+            bloc = r.read(1 << 20)
+            if not bloc:
+                break
+            f.write(bloc)
+    return chemin
+
+
+def envoyer(media_url, titre, description, tags, public):
+    """Retourne l'identifiant de la vidéo YouTube."""
+    tok = access_token()
+    verifier_chaine(tok)
+    chemin = telecharger(media_url)
+    try:
+        taille = os.path.getsize(chemin)
+        meta = {"snippet": {"title": titre[:100], "description": description[:5000], "tags": (tags or [])[:25], "categoryId": "28", "defaultLanguage": "fr"},
+                "status": {"privacyStatus": "public" if public else "private", "selfDeclaredMadeForKids": False, "embeddable": True,
+                           "containsSyntheticMedia": True}}
+        req = urllib.request.Request(
+            "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", method="POST",
+            data=json.dumps(meta).encode(), headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json; charset=UTF-8",
+                                                      "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(taille)})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                lieu = r.headers["Location"]
+        except urllib.error.HTTPError as e:
+            raise YtErreur(f"Ouverture de l'envoi refusée : HTTP {e.code}")
+        with open(chemin, "rb") as f:
+            put = urllib.request.Request(lieu, data=f.read(), method="PUT", headers={"Content-Type": "video/mp4", "Content-Length": str(taille)})
+        rep = _json(put, timeout=900)
+        if not rep.get("id"):
+            raise YtErreur("YouTube n'a pas renvoyé d'identifiant de vidéo.")
+        return rep["id"]
+    finally:
+        try:
+            os.remove(chemin)
+        except OSError:
+            pass

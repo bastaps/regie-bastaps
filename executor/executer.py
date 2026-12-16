@@ -54,9 +54,12 @@ UTM_SRC = {"yt": "youtube", "tt": "tiktok", "ig": "instagram"}
 NL2 = chr(10) * 2
 
 
-def preparer(it):
-    """Réseau non automatique (YouTube, TikTok, Instagram d'Algeria Tech) : remplit titre, légende, hashtags, lien et média.
-    Rien n'est publié : l'utilisateur copie le paquet depuis la Régie (rappel ntfy envoyé par le workflow)."""
+class Saute(Exception):
+    pass
+
+
+def construire_paquet(it):
+    """Titre, légende, hashtags, lien et média d'un contenu du site pour un réseau d'Algeria Tech (YouTube, TikTok, Instagram)."""
     sys.path.insert(0, os.path.dirname(SCRIPT))
     import publier_facebook as fb
     net, src = it["reseau"], it["source"]
@@ -64,7 +67,7 @@ def preparer(it):
     if src == "article":
         a, m = fb.choisir_article(json.load(open("articles-list.json", encoding="utf-8")), deja, None, creneau(it), maintenant)
         if not a:
-            return rapport(it, "saute", "Aucun article récent avec vidéo ou image pour ce créneau.")
+            raise Saute("Aucun article récent avec vidéo ou image pour ce créneau.")
         c = fb.cats(a)
         ident, titre, media = a["id"], a["titre"].strip(), m[1]
         extrait = fb.deux_lignes(a["extrait"], 260)
@@ -79,7 +82,7 @@ def preparer(it):
         else:
             e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url")), None)
         if not e:
-            return rapport(it, "saute", "Aucune vidéo récente disponible.")
+            raise Saute("Aucune vidéo récente disponible.")
         nom = "Flash Info" if src == "flash" else "L'info en 30 s"
         court = re.sub(r"^Flash Info\s*[·—-]\s*", "", e["titre"].strip())
         ident, titre, media = e["id"], f"{nom} — {court}", e["mp4Url"]
@@ -95,13 +98,50 @@ def preparer(it):
     else:
         texte = NL2.join([f"{emoji} {titre}", extrait, "🔗 Lien dans la bio", "🤖 Contenu généré avec l'aide de l'IA", t])
         titre_net = titre
-    paquet = {"id": ident, "titre": titre_net, "texte": texte[:2200], "media": media, "lien": url, "tags": t}
+    return {"id": ident, "titre": titre_net, "texte": texte[:2200], "media": media, "lien": url, "tags": t, "mots": [x.lstrip("#") for x in tags]}
+
+
+def preparer(it):
+    """Réseau non automatique (TikTok, Instagram d'Algeria Tech) : remplit le paquet. Rien n'est publié : l'utilisateur copie le paquet
+    depuis la Régie (rappel ntfy envoyé par le workflow)."""
+    net = it["reseau"]
+    try:
+        paquet = construire_paquet(it)
+    except Saute as e:
+        return rapport(it, "saute", str(e))
+    paquet.pop("mots", None)
     rapport(it, "pret", f"Paquet {RESEAU_NOM[net]} prêt.", paquet=paquet)
     with open("rappel.txt", "a", encoding="utf-8") as f:
-        f.write(f"{RESEAU_NOM[net]} — {it['date'][11:16]} : {titre_net[:80]}" + chr(10))
+        f.write(f"{RESEAU_NOM[net]} — {it['date'][11:16]} : {paquet['titre'][:80]}" + chr(10))
+
+
+def traiter_youtube(it):
+    """YouTube d'Algeria Tech : « essai » = envoi PRIVÉ, « reel » = PUBLIC (décision de l'utilisateur dans la Régie)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import youtube as yt
+    if not yt.configure():
+        return rapport(it, "echec", "YouTube non configuré : l'autorisation unique de la chaîne Algeria Tech n'est pas encore faite.")
+    if it["statut"] == "retrait":
+        return rapport(it, "echec", "Retrait YouTube : à faire à la main dans YouTube Studio (le robot ne supprime pas de vidéo).")
+    reel = it.get("mode") == "reel"
+    if (it.get("texte") or "").strip() and (it.get("media") or "").strip() and it.get("cid"):      # contenu figé : publié tel quel
+        titre, texte, media, cid, mots = (it.get("titre") or it["texte"].splitlines()[0]), it["texte"], it["media"], it["cid"], ["algeria tech", "actualité tech", "algérie"]
+    else:
+        try:
+            p = construire_paquet(it)
+        except Saute as e:
+            return rapport(it, "saute", str(e))
+        titre, texte, media, cid, mots = p["titre"], p["texte"], p["media"], p["id"], [m.lower() for m in p["mots"]]
+    try:
+        vid = yt.envoyer(media, titre, texte, mots, reel)
+    except Exception as e:
+        return rapport(it, "echec", "YouTube : " + str(e)[:200])
+    rapport(it, "publie" if reel else "essai_ok", f"Envoyé sur YouTube ({'PUBLIC' if reel else 'privé'}) : https://youtu.be/{vid}", post=vid, cid=cid)
 
 
 def traiter(it):
+    if it["marque"] == "at" and it["reseau"] == "yt":
+        return traiter_youtube(it)
     if it.get("action") == "preparer":
         return preparer(it)
     reel = it.get("mode") == "reel"
