@@ -1,0 +1,29 @@
+name: YouTube Algeria Tech — vérifier une vidéo (lecture seule)
+
+# Affiche la chaîne, la visibilité et les déclarations d'une vidéo. Aucune écriture, aucun jeton affiché.
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: "Identifiant de la vidéo YouTube"
+        required: true
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: bastaps/regie-bastaps
+          path: regie
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vérification
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+        run: python regie/executor/youtube.py "${{ github.event.inputs.video }}"

@@ -87,3 +87,21 @@ def envoyer(media_url, titre, description, tags, public):
             os.remove(chemin)
         except OSError:
             pass
+
+
+def verifier_video(video_id):
+    """Lecture seule : chaîne propriétaire, visibilité et déclarations d'une vidéo (aucun jeton affiché)."""
+    tok = access_token()
+    r = _json(urllib.request.Request(API + "videos?part=snippet,status&id=" + urllib.parse.quote(video_id), headers={"Authorization": "Bearer " + tok}))
+    items = r.get("items") or []
+    if not items:
+        raise YtErreur("Vidéo introuvable (ou non visible avec ce jeton).")
+    v = items[0]
+    return {"chaine": v["snippet"]["channelId"], "titre_chaine": v["snippet"].get("channelTitle"), "titre": v["snippet"]["title"][:100],
+            "visibilite": v["status"]["privacyStatus"], "pour_enfants": v["status"].get("selfDeclaredMadeForKids"),
+            "contenu_synthetique": v["status"].get("containsSyntheticMedia"), "chaine_attendue": v["snippet"]["channelId"] == os.environ.get("YT_CHANNEL_ID")}
+
+
+if __name__ == "__main__":
+    import sys
+    print(json.dumps(verifier_video(sys.argv[1]), ensure_ascii=False))
