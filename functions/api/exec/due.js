@@ -17,7 +17,7 @@ export async function onRequestGet({ request, env }) {
   }).slice(0, 10).map(it => {
     if (AUTO.has(it.marque + ':' + it.reseau)) {
       // contenus déjà publiés (Régie + avant la Régie) : le robot ne les republie jamais
-      const deja = [...(DEJA_PUBLIES[it.source] || []), ...file.filter(x => x.cid && x.source === it.source && x.statut === 'publie' && x.id !== it.id).map(x => x.cid)];
+      const deja = [...(DEJA_PUBLIES[it.source] || []), ...file.filter(x => x.cid && x.source === it.source && x.reseau === it.reseau && ['publie', 'fait'].includes(x.statut) && x.id !== it.id).map(x => x.cid)];   // par réseau
       return { ...it, deja };
     }
     // identifiants déjà préparés pour ce réseau (évite de proposer deux fois le même contenu)
