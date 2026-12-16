@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 // Autorisation UNIQUE de la chaîne YouTube « Algeria Tech by Basta » pour le robot GitHub (rien n'est jamais affiché).
-//   node tools/youtube-token.js [chemin du .env du site]       (défaut : E:\algeria-tech\.env)
+//   node tools/youtube-token.js [chemin de client_secret.json]   (défaut : E:\algeria-tech\client_secret.json)
 // Déroulement :
-//  1. lit YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET dans le .env du site (sans les afficher) ;
+//  1. lit le client OAuth « application de bureau » de client_secret.json du site (sans l'afficher) ;
 //  2. ouvre Google : l'utilisateur choisit le compte PROPRIÉTAIRE de la chaîne Algeria Tech et autorise ;
-//  3. vérifie que le jeton appartient bien à la chaîne attendue (UClxyZdj4n6tbTh9EPmr-z1Q) — sinon RIEN n'est enregistré ;
+//  3. vérifie que le jeton appartient bien à la chaîne attendue (UCyIYnT60oAg8iVZKoz8seAA) — sinon RIEN n'est enregistré ;
 //  4. pose les secrets dans le dépôt moteur GitHub : YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, YT_CHANNEL_ID.
 // Le .env du site (utilisé par le Hub) n'est JAMAIS modifié : la chaîne du Hub reste inchangée.
 const http = require('http'), https = require('https'), fs = require('fs'), { spawnSync, exec } = require('child_process');
-const CHAINE = 'UClxyZdj4n6tbTh9EPmr-z1Q', MOTEUR = 'bastaps/algeria-tech-moteur', PORT = 8765;
-const envPath = process.argv[2] || 'E:\\algeria-tech\\.env';
-const env = {};
-for (const l of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) { const m = l.match(/^(YOUTUBE_[A-Z_]+)=(.*)$/); if (m) env[m[1]] = m[2].trim().replace(/^["']|["']$/g, ''); }
-if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET) { console.error('YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET introuvables dans ' + envPath); process.exit(1); }
+const CHAINE = 'UCyIYnT60oAg8iVZKoz8seAA', MOTEUR = 'bastaps/algeria-tech-moteur', PORT = 8765;
+// Client OAuth « application de bureau » (type installed) : il accepte la redirection locale http://localhost sur n'importe quel port.
+// Le client du .env du Hub est d'un autre type (redirect_uri_mismatch) : il n'est ni utilisé ni modifié.
+const csPath = process.argv[2] || 'E:\\algeria-tech\\client_secret.json';
+let cs = null; try { const j = JSON.parse(fs.readFileSync(csPath, 'utf8')); cs = j.installed || j.web; } catch (e) { /* message ci-dessous */ }
+if (!cs || !cs.client_id || !cs.client_secret) { console.error('Client OAuth introuvable dans ' + csPath); process.exit(1); }
+const env = { YOUTUBE_CLIENT_ID: cs.client_id, YOUTUBE_CLIENT_SECRET: cs.client_secret };      // jamais affichés
 const REDIRECT = 'http://localhost:' + PORT;
 const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'];   // envoi + lecture seule (vérifier la chaîne)
 
@@ -51,5 +53,6 @@ const serveur = http.createServer(async (req, rep) => {
 });
 serveur.listen(PORT, () => {
   console.log('Autorisation YouTube — Algeria Tech by Basta\nUne fenêtre Google va s\'ouvrir. Si ce n\'est pas le cas, ouvrez ce lien :\n\n' + url + '\n');
-  exec('start "" "' + url + '"');
+  const nav = process.env.YT_BROWSER;          // ex. chemin de firefox.exe : ouvre Google dans le navigateur où le bon compte est connecté
+  exec(nav ? 'start "" "' + nav + '" "' + url + '"' : 'start "" "' + url + '"');
 });
