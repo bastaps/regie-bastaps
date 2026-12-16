@@ -38,8 +38,7 @@ function secret(nom, valeur) {
     if (r.status === 0) { console.log('  ✓ GitHub (moteur) :', nom); return; }
     spawnSync(process.platform === 'win32' ? 'ping' : 'sleep', process.platform === 'win32' ? ['-n', '4', '127.0.0.1'] : ['3'], { stdio: 'ignore' });
   }
-  console.error('  ✗ échec GitHub :', nom, (r.stderr || '').split('
-')[0]); process.exit(1);
+  console.error('  ✗ échec GitHub :', nom, String(r.stderr || '').split(String.fromCharCode(10))[0]); process.exit(1);
 }
 
 const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: REDIRECT, response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent select_account' });
