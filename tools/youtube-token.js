@@ -31,9 +31,15 @@ const get0 = (url, tok) => new Promise((res, rej) => {
 const post = (url, form) => retente(() => post0(url, form));
 const get = (url, tok) => retente(() => get0(url, tok));
 function secret(nom, valeur) {
-  const r = spawnSync('gh', ['secret', 'set', nom, '--repo', MOTEUR], { input: valeur, encoding: 'utf8', shell: process.platform === 'win32' });
-  if (r.status !== 0) { console.error('  ✗ échec GitHub :', nom, (r.stderr || '').split('\n')[0]); process.exit(1); }
-  console.log('  ✓ GitHub (moteur) :', nom);
+  // Réseau instable : jusqu'à 8 tentatives espacées avant d'abandonner (le jeton n'est jamais écrit sur le disque).
+  let r;
+  for (let i = 0; i < 8; i++) {
+    r = spawnSync('gh', ['secret', 'set', nom, '--repo', MOTEUR], { input: valeur, encoding: 'utf8', shell: process.platform === 'win32' });
+    if (r.status === 0) { console.log('  ✓ GitHub (moteur) :', nom); return; }
+    spawnSync(process.platform === 'win32' ? 'ping' : 'sleep', process.platform === 'win32' ? ['-n', '4', '127.0.0.1'] : ['3'], { stdio: 'ignore' });
+  }
+  console.error('  ✗ échec GitHub :', nom, (r.stderr || '').split('
+')[0]); process.exit(1);
 }
 
 const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: REDIRECT, response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent select_account' });
