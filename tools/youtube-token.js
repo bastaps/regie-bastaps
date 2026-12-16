@@ -18,14 +18,18 @@ const env = { YOUTUBE_CLIENT_ID: cs.client_id, YOUTUBE_CLIENT_SECRET: cs.client_
 const REDIRECT = 'http://localhost:' + PORT;
 const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'];   // envoi + lecture seule (vérifier la chaîne)
 
-const post = (url, form) => new Promise((res, rej) => {
+// Réseau instable (DNS) : chaque appel est retenté 5 fois avant d'abandonner.
+const retente = async (fn) => { let derniere; for (let i = 0; i < 5; i++) { try { return await fn(); } catch (e) { derniere = e; await new Promise(r => setTimeout(r, 1500 * (i + 1))); } } throw derniere; };
+const post0 = (url, form) => new Promise((res, rej) => {
   const u = new URL(url), d = new URLSearchParams(form).toString();
   const r = https.request({ hostname: u.hostname, path: u.pathname, method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(d) } }, (x) => { let b = ''; x.on('data', c => b += c); x.on('end', () => { try { res(JSON.parse(b)); } catch (e) { rej(e); } }); });
   r.on('error', rej); r.end(d);
 });
-const get = (url, tok) => new Promise((res, rej) => {
+const get0 = (url, tok) => new Promise((res, rej) => {
   https.get(url, { headers: { Authorization: 'Bearer ' + tok } }, (x) => { let b = ''; x.on('data', c => b += c); x.on('end', () => { try { res(JSON.parse(b)); } catch (e) { rej(e); } }); }).on('error', rej);
 });
+const post = (url, form) => retente(() => post0(url, form));
+const get = (url, tok) => retente(() => get0(url, tok));
 function secret(nom, valeur) {
   const r = spawnSync('gh', ['secret', 'set', nom, '--repo', MOTEUR], { input: valeur, encoding: 'utf8', shell: process.platform === 'win32' });
   if (r.status !== 0) { console.error('  ✗ échec GitHub :', nom, (r.stderr || '').split('\n')[0]); process.exit(1); }
