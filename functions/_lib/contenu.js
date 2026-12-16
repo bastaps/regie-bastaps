@@ -46,7 +46,7 @@ async function media(a) {                                           // vidéo en
 }
 
 // source : article | flash | express ; creneau : 8 | 14 | 18 ; deja : identifiants à ne pas reproposer
-export async function contenu(source, creneau, deja) {
+export async function contenu(source, creneau, deja, ident) {   // ident : contenu précis demandé (flash / express) au lieu du plus récent
   const exclus = new Set([...(deja || []), ...(DEJA_PUBLIES[source] || [])].map(String));
   const maintenant = Date.now();
   if (source === 'article') {
@@ -64,7 +64,7 @@ export async function contenu(source, creneau, deja) {
     return null;
   }
   const liste = (await getJson(source === 'flash' ? '/data/flash-latest.json' : '/data/express-latest.json')).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
-  const e = liste.find(x => !exclus.has(String(x.id)) && x.mp4Url);
+  const e = ident ? liste.find(x => String(x.id) === String(ident) && x.mp4Url && !exclus.has(String(x.id))) : liste.find(x => !exclus.has(String(x.id)) && x.mp4Url);
   if (!e) return null;
   const age = maintenant - new Date(e.publishedAt).getTime();
   if (!(age <= FENETRE_H * 3600e3)) return null;                      // plus de 48 h : plus « récent »

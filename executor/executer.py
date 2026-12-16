@@ -74,7 +74,10 @@ def preparer(it):
     else:
         fichier = "data/flash-latest.json" if src == "flash" else "data/express-latest.json"
         liste = sorted(json.load(open(fichier, encoding="utf-8")), key=lambda e: e.get("publishedAt", ""), reverse=True)
-        e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url")), None)
+        if it.get("cid"):          # contenu précis demandé dans la Régie (ex. lancement officiel)
+            e = next((x for x in liste if x["id"] == it["cid"] and x.get("mp4Url")), None)
+        else:
+            e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url")), None)
         if not e:
             return rapport(it, "saute", "Aucune vidéo récente disponible.")
         nom = "Flash Info" if src == "flash" else "L'info en 30 s"
@@ -90,7 +93,7 @@ def preparer(it):
                           "Contenu produit avec l'aide de l'intelligence artificielle, d'après des sources vérifiées."])
         titre_net = titre[:95]
     else:
-        texte = NL2.join([f"{emoji} {titre}", extrait, "🔗 Lien dans la bio", t])
+        texte = NL2.join([f"{emoji} {titre}", extrait, "🔗 Lien dans la bio", "🤖 Contenu généré avec l'aide de l'IA", t])
         titre_net = titre
     paquet = {"id": ident, "titre": titre_net, "texte": texte[:2200], "media": media, "lien": url, "tags": t}
     rapport(it, "pret", f"Paquet {RESEAU_NOM[net]} prêt.", paquet=paquet)
