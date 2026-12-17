@@ -1,0 +1,30 @@
+name: Facebook Algerian Mosaic — vérifier ou supprimer une publication
+
+# Lecture seule (verifier) ou suppression d'une publication d'ESSAI (supprimer). Aucun jeton affiché.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "verifier ou supprimer"
+        default: "verifier"
+      publication:
+        description: "Identifiant de la publication"
+        required: true
+
+jobs:
+  mosaic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: bastaps/regie-bastaps
+          path: regie
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Opération
+        env:
+          FB_PAGE_TOKEN_MOSAIC: ${{ secrets.FB_PAGE_TOKEN_MOSAIC }}
+          FB_PAGE_ID_MOSAIC: ${{ secrets.FB_PAGE_ID_MOSAIC }}
+        run: python regie/executor/fbmosaic.py "${{ github.event.inputs.action }}" "${{ github.event.inputs.publication }}"

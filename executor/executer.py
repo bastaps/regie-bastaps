@@ -200,7 +200,30 @@ def traiter_youtube(it):
     rapport(it, "publie" if reel else "essai_ok", f"Envoyé sur YouTube ({'PUBLIC' if reel else 'privé'}) : https://youtu.be/{vid}", post=vid, cid=cid)
 
 
+def traiter_mosaic(it):
+    """Page Facebook Algerian Mosaic : essai = publication NON publique ; réel = publique (décision de l'utilisateur dans la Régie)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import fbmosaic as fm
+    if not fm.configure():
+        return rapport(it, "echec", "Page Algerian Mosaic non configurée (secrets FB_PAGE_TOKEN_MOSAIC / FB_PAGE_ID_MOSAIC).")
+    try:
+        if it["statut"] == "retrait":
+            post = (it.get("resultat") or {}).get("post")
+            if not post:
+                return rapport(it, "retire", "Aucune publication à retirer.")
+            fm.supprimer(post)
+            return rapport(it, "retire", "Retirée de la Page Algerian Mosaic.")
+        reel = it.get("mode") == "reel"
+        texte = ((it.get("titre") or "") + (NL2 if it.get("titre") and it.get("texte") else "") + (it.get("texte") or "")).strip()
+        pid = fm.publier(texte, (it.get("media") or "").strip(), reel)
+    except fm.FbErreur as e:
+        return rapport(it, "echec", "Algerian Mosaic : " + str(e)[:220])
+    rapport(it, "publie" if reel else "essai_ok", "Publié sur la Page Algerian Mosaic." if reel else "Essai non public créé sur la Page Algerian Mosaic.", pid)
+
+
 def traiter(it):
+    if it.get("marque") == "am" and it.get("reseau") == "fb" and it.get("source") != "culture" and it.get("action") != "preparer":
+        return traiter_mosaic(it)
     if it.get("action") == "preparer" or it.get("source") == "culture":
         return preparer(it)           # Flash Culture : préparation uniquement, jamais de publication
     if it["marque"] == "at" and it["reseau"] == "yt":

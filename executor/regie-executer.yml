@@ -43,6 +43,8 @@ jobs:
           REGIE_EXEC_KEY: ${{ secrets.REGIE_EXEC_KEY }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN_MOSAIC: ${{ secrets.FB_PAGE_TOKEN_MOSAIC }}
+          FB_PAGE_ID_MOSAIC: ${{ secrets.FB_PAGE_ID_MOSAIC }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
