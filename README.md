@@ -10,3 +10,5 @@ En ligne : https://regie-bastaps.pages.dev (Cloudflare Pages, relié à ce dép�
 
 Règles : essai non public par défaut ; publication réelle = confirmation explicite par élément ;
 Bab Djdid jamais automatique ; Avantis Motors absent. Aucun secret dans ce dépôt.
+
+Déploiement : automatique à chaque push sur main (Cloudflare Pages relié à GitHub, accès du dépôt rétabli le 17/12/2026).
