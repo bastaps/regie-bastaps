@@ -70,6 +70,7 @@ function rendu() {
   if (S.tab === 'cal') rCal();
   if (S.tab === 'file') rFile();
   if (S.tab === 'liens') rLiens();
+  if (S.tab === 'culture') rCulture();
   if (S.tab === 'rapport') rRapport();
 }
 function rAlertes() {
@@ -103,6 +104,36 @@ function rFile() {
   $('liste').innerHTML = l.length ? '<table><tr><th>Date</th><th>Compte</th><th>Contenu</th><th>État</th></tr>' + l.map(function (i) {
     return '<tr class="cl" data-ed="' + i.id + '"><td>' + i.date.replace('T', ' ') + '</td><td>' + pm(i) + '</td><td>' + esc(nomIt(i)) + (i.resultat && i.resultat.msg ? '<br><span class="aide">' + esc(i.resultat.msg) + '</span>' : '') + '</td><td>' + st(i) + '</td></tr>';
   }).join('') + '</table>' : '<p class="aide">File vide.</p>';
+}
+
+// ---------- Culture : fiches du jour et réserve (lecteur vidéo, légende, lancer ou programmer). Toujours « à valider ».
+var CUL = { fiches: null };
+function rCulture() {
+  var box = $('p-culture');
+  if (!CUL.fiches) box.innerHTML = '<div class="card"><h2>Flash Culture</h2><p class="aide">Chargement des fiches…</p></div>';
+  api('GET', '/api/culture').then(function (r) { CUL.fiches = r.fiches || []; CUL.err = r.erreur || ''; drawCulture(); }).catch(function (e) { if (e.message !== '401') box.innerHTML = '<div class="card"><p class="aide">Lecture impossible : ' + esc(e.message) + '</p></div>'; });
+}
+function carteCulture(c) {
+  var lancee = c.lancee ? '<p class="aide">Déjà lancée : <b>' + esc(STATUTS[c.lancee.statut] || c.lancee.statut) + '</b> (prévue ' + esc(c.lancee.date.replace('T', ' ')) + ') — <a href="#" data-ed="' + esc(c.lancee.id) + '">ouvrir la fiche</a></p>'
+    : '<div class="acts"><button data-clnow="' + esc(c.id) + '">Lancer maintenant (préparer + rappel)</button><button class="ghost" data-clprog="' + esc(c.id) + '">Programmer…</button></div>';
+  return '<div class="card cult"><div><video controls preload="none"' + (c.poster ? ' poster="' + esc(c.poster) + '"' : '') + ' src="' + esc(c.mp4Url) + '"></video></div><div><b>' + esc(c.titre) + '</b>' +
+    '<div class="badges">' + (c.rubrique ? '<span class="badge">' + esc(c.rubrique) + '</span>' : '') + (c.langue ? '<span class="badge">langue : ' + esc(c.langue) + '</span>' : '') + (c.voix ? '<span class="badge">voix : ' + esc(c.voix) + '</span>' : '') +
+    (c.duree ? '<span class="badge">' + esc(c.duree) + '</span>' : '') + (c.sensible ? '<span class="badge lock">SENSIBLE : validation + source obligatoires</span>' : '') + (c.reserve ? '<span class="badge auto">RÉSERVE</span>' : '') + '<span class="badge">contenu généré par IA</span></div>' +
+    '<div class="aide">Source : ' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.source || c.url) + '</a>' : esc(c.source || 'non indiquée')) + (c.publishedAt ? ' · produite le ' + esc(c.publishedAt.slice(0, 16).replace('T', ' ')) + ' UTC' : '') + '</div>' +
+    '<label>Légende complète (hashtags et crédits photos compris)</label><textarea readonly rows="6">' + esc(c.texte) + '</textarea>' + lancee + '</div></div>';
+}
+function drawCulture() {
+  var f = CUL.fiches || [], jour = f.filter(function (x) { return !x.reserve; }), res = f.filter(function (x) { return x.reserve; });
+  var h = '<div class="card"><h2>Flash Culture</h2><p class="aide">Toujours <b>à valider</b> : rien n\'est publié sans vous. TikTok @bastaps : paquet prêt + rappel ntfy (déclaration IA toujours cochée). Une préparation par jour à 19 h (Alger) ; « Lancer maintenant » prépare la fiche au prochain passage du robot (≤ 15 min).</p>' + (CUL.err ? '<p class="aide" style="color:var(--bad)">' + esc(CUL.err) + '</p>' : '') + '</div>';
+  h += '<h2 style="margin:14px 0 8px">Du jour (' + jour.length + ')</h2>' + (jour.map(carteCulture).join('') || '<p class="aide">Aucune fiche du jour pour l\'instant.</p>');
+  h += '<h2 style="margin:18px 0 8px">Réserve (' + res.length + ') — vidéos permanentes, lançables à tout moment</h2>' + (res.map(carteCulture).join('') || '<p class="aide">Aucune fiche en réserve pour l\'instant.</p>');
+  $('p-culture').innerHTML = h;
+}
+function lancerCulture(id, date) {
+  var c = (CUL.fiches || []).filter(function (x) { return x.id === id; })[0]; if (!c) return;
+  sauver([{ marque: 'am', reseau: 'tt', date: date, source: 'culture', cid: c.id, titre: '', texte: '', media: '', statut: 'a_valider' }]).then(function () {
+    msg('Fiche « ' + c.titre.slice(0, 40) + ' » créée (à valider). Le robot la prépare ' + (date <= alger().toISOString().slice(0, 16) ? 'au prochain passage (≤ 15 min)' : 'à ' + date.replace('T', ' ')) + ' et vous prévient.', 'ok'); rCulture();
+  }).catch(function (e) { msg(e.message, 'bad'); });
 }
 
 // ---------- Comptes & liens
@@ -229,12 +260,12 @@ function remplir() {
 function remplirCulture() {
   var auj = aujISO(), neufs = [], now = alger().toISOString().slice(0, 16);
   for (var k = 0; k < 30; k++) {
-    var d = new Date(Date.now() + 3600e3 + k * 86400e3).toISOString().slice(0, 10) + 'T17:30';
+    var d = new Date(Date.now() + 3600e3 + k * 86400e3).toISOString().slice(0, 10) + 'T19:00';
     if (d < now.slice(0, 11) + '00:00') continue;
     if (!S.items.some(function (i) { return i.source === 'culture' && i.reseau === 'tt' && i.date === d; })) neufs.push({ marque: 'am', reseau: 'tt', date: d, source: 'culture', titre: '', texte: '', media: '', statut: 'a_valider' });
   }
   if (!neufs.length) return msg('Les 30 prochains jours sont déjà prévus.', 'ok');
-  if (!confirm(neufs.length + ' fiches « Flash Culture » (TikTok @bastaps, 17 h 30 : préparation, publication visée vers 19 h) seront ajoutées. Elles restent TOUJOURS « à valider » : rien n\'est publié sans vous. Continuer ?')) return;
+  if (!confirm(neufs.length + ' fiches « Flash Culture » (TikTok @bastaps, 19 h : préparation et rappel, publication à la main après validation) seront ajoutées. Elles restent TOUJOURS « à valider » : rien n\'est publié sans vous. Continuer ?')) return;
   sauver(neufs).then(function () { msg(neufs.length + ' fiches Flash Culture ajoutées (à valider).', 'ok'); });
 }
 function remplirAutres() {
@@ -284,7 +315,7 @@ document.addEventListener('change', function (e) {
 function init() {
   opts($('dMarque'), MARQUES); opts($('dReseau'), RESEAUX); opts($('dSource'), SOURCES); opts($('dStatut'), { brouillon: STATUTS.brouillon, programme: STATUTS.programme, a_valider: STATUTS.a_valider, manuel: STATUTS.manuel, pret: STATUTS.pret, fait: STATUTS.fait, publie: STATUTS.publie, essai_ok: STATUTS.essai_ok, echec: STATUTS.echec, saute: STATUTS.saute, retrait: STATUTS.retrait, retire: STATUTS.retire });
   opts($('fMarque'), MARQUES, 'Toutes les marques'); opts($('fReseau'), RESEAUX, 'Tous les réseaux'); opts($('fStatut'), STATUTS, 'Tous les états');
-  $('tabs').onclick = function (e) { var t = e.target.dataset.tab; if (!t) return; S.tab = t; [].forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.tab === t); }); ['today', 'cal', 'file', 'liens', 'rapport'].forEach(function (x) { $('p-' + x).hidden = x !== t; }); rendu(); };
+  $('tabs').onclick = function (e) { var t = e.target.dataset.tab; if (!t) return; S.tab = t; [].forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.tab === t); }); ['today', 'cal', 'file', 'culture', 'liens', 'rapport'].forEach(function (x) { $('p-' + x).hidden = x !== t; }); rendu(); };
   $('logout').onclick = function () { api('POST', '/api/logout').then(function () { location.href = '/login'; }); };
   $('prev').onclick = function () { S.mois = new Date(S.mois.getFullYear(), S.mois.getMonth() - 1, 1); rCal(); };
   $('next').onclick = function () { S.mois = new Date(S.mois.getFullYear(), S.mois.getMonth() + 1, 1); rCal(); };
@@ -326,7 +357,10 @@ function init() {
   $('dMedia').addEventListener('input', function () { fill.genre = ''; apercu(); });
   $('dDate').addEventListener('change', function () { if ($('dSource').value === 'article' && !cur.id) remplirContenu(); });
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-ed],[data-add],[data-copy],[data-copyt],[data-fait],#svLiens'); if (!t) return;
+    var t = e.target.closest('[data-ed],[data-add],[data-copy],[data-copyt],[data-fait],[data-clnow],[data-clprog],#svLiens'); if (!t) return;
+    if (t.tagName === 'A') e.preventDefault();
+    if (t.dataset.clnow) return lancerCulture(t.dataset.clnow, new Date(Date.now() + 3600e3 - 60e3).toISOString().slice(0, 16));
+    if (t.dataset.clprog) { var dem = new Date(Date.now() + 3600e3 + 86400e3).toISOString().slice(0, 10) + ' 19:00'; var r = prompt('Programmer la préparation (heure d\'Alger), au format AAAA-MM-JJ HH:MM :', dem); if (!r) return; var m = r.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/); if (!m) return msg('Format invalide (exemple : 2026-12-20 19:00).', 'bad'); return lancerCulture(t.dataset.clprog, m[1] + 'T' + m[2]); }
     if (t.dataset.ed) { var it = trouver(t.dataset.ed); if (it) ouvrir(it); }
     else if (t.dataset.add) ouvrir(neufA(t.dataset.add));
     else if (t.dataset.copy) { var c = trouver(t.dataset.copy), q = c.resultat && c.resultat.paquet; navigator.clipboard.writeText(q ? q.texte : ((c.titre || '') + '\n\n' + (c.texte || '')).trim()).then(function () { msg('Légende copiée. Ouvrez le studio, collez, publiez, puis cliquez « Fait ».', 'ok'); }); }

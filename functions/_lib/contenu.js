@@ -7,6 +7,8 @@ const EXCLUS = /appels? d.offres|avis d.appel|arm[ée]e|\bANP\b|[ée]lections?|[
 const HASHTAGS = { 'Algérie': '#Algérie', 'Télécoms': '#Télécoms', 'Mobile': '#Mobile', 'IA': '#IA', 'Entreprises': '#Tech', 'Innovation': '#Innovation', 'Monde': '#Tech', 'Startups': '#Startups', 'Fintech': '#Fintech' };
 const EMOJI = { 'Algérie': '🇩🇿', 'Télécoms': '📡', 'Mobile': '📱', 'IA': '🤖', 'Entreprises': '🏢', 'Innovation': '💡', 'Monde': '🌍', 'Startups': '🚀', 'Fintech': '💳' };
 // Contenus déjà publiés avant la Régie (l'ancien historique du dépôt du site a été effacé par un autre processus le 03/12).
+// Fiches Flash Culture à ignorer (tests) : jamais proposées, jamais préparées.
+export const CULTURE_IGNOREES = ['20261217-wiki-monde-1776-12-18'];
 export const DEJA_PUBLIES = { article: ['1796197167057'], flash: [], express: [] };
 
 const getJson = async (path) => { const r = await fetch(SITE + path, { headers: UA }); if (!r.ok) throw new Error(path + ' : HTTP ' + r.status); return r.json(); };
@@ -66,12 +68,13 @@ export async function contenu(source, creneau, deja, ident) {   // ident : conte
   }
   if (source === 'culture') {
     const lc = (await getJson('/data/culture-latest.json')).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
-    const c = ident ? lc.find(x => String(x.id) === String(ident) && x.mp4Url) : lc.find(x => !exclus.has(String(x.id)) && x.mp4Url);
-    if (!c || !((maintenant - new Date(c.publishedAt).getTime()) <= FENETRE_H * 3600e3) || !(await enLigne(c.mp4Url))) return null;
+    const ok = (x) => x.mp4Url && !CULTURE_IGNOREES.includes(String(x.id));
+    const c = ident ? lc.find(x => String(x.id) === String(ident) && ok(x)) : lc.find(x => !exclus.has(String(x.id)) && ok(x) && !x.reserve);     // la réserve ne sort jamais toute seule
+    if (!c || (!ident && !((maintenant - new Date(c.publishedAt).getTime()) <= FENETRE_H * 3600e3)) || !(await enLigne(c.mp4Url))) return null;
     const ia = "🤖 Contenu généré avec l'aide de l'IA";
     return { cid: String(c.id), type: 'culture', genre: 'video', media: c.mp4Url, cat: '', titre: String(c.titre || '').trim(),
              texte: /\bIA\b/.test(c.texte || '') ? String(c.texte) : String(c.texte || c.titre || '') + '\n\n' + ia, lien: c.url || '',
-             rubrique: c.rubrique || '', sensible: !!c.sensible, src: c.source || '', srcUrl: c.url || '', poster: c.poster || '' };
+             rubrique: c.rubrique || '', sensible: !!c.sensible, src: c.source || '', srcUrl: c.url || '', poster: c.poster || '', langue: c.langue || '', voix: c.voix || '', reserve: !!c.reserve };
   }
   const liste = (await getJson(source === 'flash' ? '/data/flash-latest.json' : '/data/express-latest.json')).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
   const e = ident ? liste.find(x => String(x.id) === String(ident) && x.mp4Url && !exclus.has(String(x.id))) : liste.find(x => !exclus.has(String(x.id)) && x.mp4Url);
@@ -85,4 +88,13 @@ export async function contenu(source, creneau, deja, ident) {   // ident : conte
   const lien = `${SITE}/?${utm(source)}`;
   return { cid: String(e.id), type: source, genre: 'video', media: e.mp4Url, cat: '', titre: court,
            texte: `🎬 ${nom} — ${court}${src}\n\n👉 Toute l'actualité tech sur ${lien}\n\n#AlgeriaTech #FlashInfo #Tech`, lien };
+}
+
+// Liste complète des fiches Flash Culture (onglet « Culture ») : du jour et réserve, sans les fiches ignorées.
+export async function listeCulture() {
+  const l = await getJson('/data/culture-latest.json');
+  return l.filter(x => x.mp4Url && !CULTURE_IGNOREES.includes(String(x.id)))
+    .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
+    .slice(0, 60).map(x => ({ id: String(x.id), titre: String(x.titre || ''), texte: String(x.texte || ''), mp4Url: x.mp4Url, poster: x.poster || '', publishedAt: x.publishedAt || '', duree: x.duree || '',
+      source: x.source || '', url: x.url || '', rubrique: x.rubrique || '', langue: x.langue || '', voix: x.voix || '', reserve: !!x.reserve, sensible: !!x.sensible }));
 }

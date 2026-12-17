@@ -60,10 +60,14 @@ class Saute(Exception):
     pass
 
 
+CULTURE_IGNOREES = {"20261217-wiki-monde-1776-12-18"}      # fiche de test : jamais préparée
+
+
 def paquet_culture(it):
     """Flash Culture (data/culture-latest.json) : légende complète fournie par la fiche + mention IA obligatoire. Rien n'est publié."""
     liste = sorted(json.load(open("data/culture-latest.json", encoding="utf-8")), key=lambda e: e.get("publishedAt", ""), reverse=True)
-    deja = set(it.get("deja") or [])
+    deja = set(it.get("deja") or []) | CULTURE_IGNOREES
+    liste = [x for x in liste if x.get("id") not in CULTURE_IGNOREES]
     def recent(x):
         try:
             return (datetime.now(timezone.utc) - datetime.fromisoformat(x["publishedAt"].replace("Z", "+00:00"))).total_seconds() <= 48 * 3600
@@ -72,14 +76,15 @@ def paquet_culture(it):
     if it.get("cid"):
         e = next((x for x in liste if x["id"] == it["cid"] and x.get("mp4Url")), None)
     else:
-        e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x)), None)
+        e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x) and not x.get("reserve")), None)     # la réserve ne sort jamais seule
     if not e:
         raise Saute("Aucun Flash Culture récent disponible.")
     texte = (e.get("texte") or e.get("titre") or "").strip()
     if not re.search(r"\bIA\b", texte):
         texte += NL2 + "🤖 Contenu généré avec l'aide de l'IA"
     return {"id": e["id"], "titre": (e.get("titre") or "").strip()[:150], "texte": texte[:2200], "media": e["mp4Url"], "lien": e.get("url") or "", "tags": "", "mots": [],
-            "meta": {"rubrique": e.get("rubrique") or "", "sensible": bool(e.get("sensible")), "src": e.get("source") or "", "srcUrl": e.get("url") or "", "poster": e.get("poster") or ""}}
+            "meta": {"rubrique": e.get("rubrique") or "", "sensible": bool(e.get("sensible")), "src": e.get("source") or "", "srcUrl": e.get("url") or "", "poster": e.get("poster") or "",
+                     "langue": e.get("langue") or "", "voix": e.get("voix") or "", "reserve": bool(e.get("reserve"))}}
 
 
 def construire_paquet(it):

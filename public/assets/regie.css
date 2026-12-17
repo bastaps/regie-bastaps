@@ -62,6 +62,12 @@ dialog h3 { margin:0 0 4px; }
 .pret.bad { border-color:var(--bad); color:var(--bad); }
 .regles label { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:.85rem; color:var(--text); }
 .regles input { width:auto; }
+.cult { display:grid; grid-template-columns:260px 1fr; gap:14px; }
+.cult video { width:100%; border-radius:10px; background:#000; max-height:420px; }
+.cult textarea { width:100%; margin-top:8px; }
+.cult .badges { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+.cult .acts { margin-top:10px; }
+@media (max-width:720px) { .cult { grid-template-columns:1fr; } }
 .badge { font-size:.68rem; padding:1px 7px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
 .badge.auto { color:var(--ok); border-color:var(--ok); } .badge.lock { color:var(--bd); border-color:var(--bd); }
 .kpi { display:flex; gap:10px; flex-wrap:wrap; } .kpi div { background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:10px 16px; min-width:110px; }
