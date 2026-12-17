@@ -77,10 +77,15 @@ def construire_paquet(it):
     else:
         fichier = "data/flash-latest.json" if src == "flash" else "data/express-latest.json"
         liste = sorted(json.load(open(fichier, encoding="utf-8")), key=lambda e: e.get("publishedAt", ""), reverse=True)
+        def recent(x):             # contenu quotidien : jamais une vidéo de plus de 24 h (pas de « vieux » flash republié par défaut)
+            try:
+                return (datetime.now(timezone.utc) - datetime.fromisoformat(x["publishedAt"].replace("Z", "+00:00"))).total_seconds() <= 24 * 3600
+            except Exception:
+                return False
         if it.get("cid"):          # contenu précis demandé dans la Régie (ex. lancement officiel)
             e = next((x for x in liste if x["id"] == it["cid"] and x.get("mp4Url")), None)
         else:
-            e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url")), None)
+            e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x)), None)
         if not e:
             raise Saute("Aucune vidéo récente disponible.")
         nom = "Flash Info" if src == "flash" else "L'info en 30 s"
