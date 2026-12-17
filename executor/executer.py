@@ -73,10 +73,13 @@ def paquet_culture(it):
             return (datetime.now(timezone.utc) - datetime.fromisoformat(x["publishedAt"].replace("Z", "+00:00"))).total_seconds() <= 48 * 3600
         except Exception:
             return False
+    h = int(it["date"][11:13]) + int(it["date"][14:16]) / 60
+    creneau_it = "matin" if h < 12 else "apres-midi" if h < 17 else "soir"          # 3 publications par jour : matin / après-midi / soir
     if it.get("cid"):
         e = next((x for x in liste if x["id"] == it["cid"] and x.get("mp4Url")), None)
     else:
-        e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x) and not x.get("reserve")), None)     # la réserve ne sort jamais seule
+        e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x) and not x.get("reserve") and x.get("creneau") == creneau_it), None) \
+            or next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x) and not x.get("reserve") and not x.get("creneau")), None)     # la réserve ne sort jamais seule
     if not e:
         raise Saute("Aucun Flash Culture récent disponible.")
     texte = (e.get("texte") or e.get("titre") or "").strip()
@@ -84,7 +87,9 @@ def paquet_culture(it):
         texte += NL2 + "🤖 Contenu généré avec l'aide de l'IA"
     return {"id": e["id"], "titre": (e.get("titre") or "").strip()[:150], "texte": texte[:2200], "media": e["mp4Url"], "lien": e.get("url") or "", "tags": "", "mots": [],
             "meta": {"rubrique": e.get("rubrique") or "", "sensible": bool(e.get("sensible")), "src": e.get("source") or "", "srcUrl": e.get("url") or "", "poster": e.get("poster") or "",
-                     "langue": e.get("langue") or "", "voix": e.get("voix") or "", "reserve": bool(e.get("reserve"))}}
+                     "langue": e.get("langue") or "", "voix": e.get("voix") or "", "reserve": bool(e.get("reserve")),
+                     # « pret » = paquet prêt sans approbation ; « a_approuver » ou sujet sensible = approbation OBLIGATOIRE
+                     "approuver": bool(e.get("sensible")) or e.get("statut") != "pret"}}
 
 
 def construire_paquet(it):
@@ -155,11 +160,16 @@ def preparer(it):
         return rapport(it, "saute", str(e))
     paquet.pop("mots", None)
     meta = paquet.pop("meta", None)
-    if culture:       # Flash Culture : TOUJOURS « à valider » (jamais publié sans l'utilisateur) ; rappel ntfy pour valider
-        rapport(it, "a_valider", "Flash Culture prêt : à VALIDER dans la Régie" + (" (sujet SENSIBLE : source à vérifier)" if meta and meta.get("sensible") else "") + ".", paquet=paquet, meta=meta)
-        mention = " — SENSIBLE" if meta and meta.get("sensible") else ""
+    if culture:       # Flash Culture : le robot PRÉPARE seulement (aucune publication) ; approbation obligatoire si « a_approuver » ou sensible
+        if meta.get("approuver"):
+            rapport(it, "a_valider", "Flash Culture prêt : à APPROUVER dans la Régie" + (" (sujet SENSIBLE : source à vérifier)" if meta.get("sensible") else "") + ".", paquet=paquet, meta=meta)
+            mention = " — SENSIBLE" if meta.get("sensible") else ""
+            ligne = f"Flash Culture à APPROUVER{mention} : {paquet['titre'][:80]}"
+        else:
+            rapport(it, "pret", "Flash Culture prêt (sans approbation requise) : paquet à publier à la main sur TikTok.", paquet=paquet, meta=meta)
+            ligne = f"Flash Culture PRÊT ({RESEAU_NOM[net]}) : {paquet['titre'][:80]}"
         with open("rappel.txt", "a", encoding="utf-8") as f:
-            f.write(f"Flash Culture à VALIDER{mention} : {paquet['titre'][:80]}" + chr(10))
+            f.write(ligne + chr(10))
         return
     rapport(it, "pret", f"Paquet {RESEAU_NOM[net]} prêt.", paquet=paquet)
     with open("rappel.txt", "a", encoding="utf-8") as f:

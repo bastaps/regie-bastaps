@@ -2,7 +2,7 @@
 'use strict';
 var MARQUES = { at: 'Algeria Tech', am: 'Algerian Mosaic', bd: 'Bab Djdid' };
 var RESEAUX = { fb: 'Facebook', yt: 'YouTube', tt: 'TikTok', ig: 'Instagram' };
-var STATUTS = { brouillon: 'Brouillon', programme: 'Programmé', publie: 'Publié', essai_ok: 'Essai réussi (non public)', echec: 'Échec', saute: 'Rien de neuf', a_valider: 'À valider à la main', manuel: 'Paquet à préparer', pret: 'Paquet rempli (à publier à la main)', fait: 'Fait à la main', retrait: 'Retrait demandé', retire: 'Retiré' };
+var STATUTS = { brouillon: 'Brouillon', programme: 'Programmé', publie: 'Publié', essai_ok: 'Essai réussi (non public)', echec: 'Échec', saute: 'Rien de neuf', a_valider: 'À approuver', manuel: 'Paquet à préparer', pret: 'Paquet rempli (à publier à la main)', fait: 'Fait à la main', retrait: 'Retrait demandé', retire: 'Retiré' };
 var SOURCES = { culture: 'Flash Culture (toujours à valider)', manuel: 'Texte et média saisis ici', article: 'Meilleur article récent du site', flash: 'Dernier Flash Info', express: "Dernière « L'info en 30 s »" };
 var AUTO = { 'at:fb': true, 'at:yt': true };
 var ETATS = { a_creer: 'À créer', cree: 'Créé', configure: 'Configuré', actif: 'Actif' };
@@ -118,13 +118,13 @@ function carteCulture(c) {
     : '<div class="acts"><button data-clnow="' + esc(c.id) + '">Lancer maintenant (préparer + rappel)</button><button class="ghost" data-clprog="' + esc(c.id) + '">Programmer…</button></div>';
   return '<div class="card cult"><div><video controls preload="none"' + (c.poster ? ' poster="' + esc(c.poster) + '"' : '') + ' src="' + esc(c.mp4Url) + '"></video></div><div><b>' + esc(c.titre) + '</b>' +
     '<div class="badges">' + (c.rubrique ? '<span class="badge">' + esc(c.rubrique) + '</span>' : '') + (c.langue ? '<span class="badge">langue : ' + esc(c.langue) + '</span>' : '') + (c.voix ? '<span class="badge">voix : ' + esc(c.voix) + '</span>' : '') +
-    (c.duree ? '<span class="badge">' + esc(c.duree) + '</span>' : '') + (c.sensible ? '<span class="badge lock">SENSIBLE : validation + source obligatoires</span>' : '') + (c.reserve ? '<span class="badge auto">RÉSERVE</span>' : '') + '<span class="badge">contenu généré par IA</span></div>' +
+    (c.duree ? '<span class="badge">' + esc(c.duree) + '</span>' : '') + (c.sensible ? '<span class="badge lock">SENSIBLE : validation + source obligatoires</span>' : '') + (c.reserve ? '<span class="badge auto">RÉSERVE</span>' : '') + (c.creneau ? '<span class="badge">créneau : ' + esc(c.creneau) + '</span>' : '') + (c.approuver ? '<span class="badge lock">À APPROUVER (obligatoire)</span>' : '<span class="badge auto">PRÊT : sans approbation</span>') + '<span class="badge">contenu généré par IA</span></div>' +
     '<div class="aide">Source : ' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.source || c.url) + '</a>' : esc(c.source || 'non indiquée')) + (c.publishedAt ? ' · produite le ' + esc(c.publishedAt.slice(0, 16).replace('T', ' ')) + ' UTC' : '') + '</div>' +
     '<label>Légende complète (hashtags et crédits photos compris)</label><textarea readonly rows="6">' + esc(c.texte) + '</textarea>' + lancee + '</div></div>';
 }
 function drawCulture() {
   var f = CUL.fiches || [], jour = f.filter(function (x) { return !x.reserve; }), res = f.filter(function (x) { return x.reserve; });
-  var h = '<div class="card"><h2>Flash Culture</h2><p class="aide">Toujours <b>à valider</b> : rien n\'est publié sans vous. TikTok @bastaps : paquet prêt + rappel ntfy (déclaration IA toujours cochée). Une préparation par jour à 19 h (Alger) ; « Lancer maintenant » prépare la fiche au prochain passage du robot (≤ 15 min).</p>' + (CUL.err ? '<p class="aide" style="color:var(--bad)">' + esc(CUL.err) + '</p>' : '') + '</div>';
+  var h = '<div class="card"><h2>Flash Culture</h2><p class="aide">Fiches <b>prêtes</b> : paquet TikTok sans approbation ; fiches <b>à approuver</b> (promotion, sujet sensible) : bouton « Approuver » obligatoire. TikTok @bastaps : paquet prêt + rappel ntfy (déclaration IA toujours cochée), publication à la main. 3 préparations par jour (≈ 10 h, 15 h, 19 h 30, heure d\'Alger) ; « Lancer maintenant » prépare la fiche au prochain passage du robot (≤ 15 min).</p>' + (CUL.err ? '<p class="aide" style="color:var(--bad)">' + esc(CUL.err) + '</p>' : '') + '</div>';
   h += '<h2 style="margin:14px 0 8px">Du jour (' + jour.length + ')</h2>' + (jour.map(carteCulture).join('') || '<p class="aide">Aucune fiche du jour pour l\'instant.</p>');
   h += '<h2 style="margin:18px 0 8px">Réserve (' + res.length + ') — vidéos permanentes, lançables à tout moment</h2>' + (res.map(carteCulture).join('') || '<p class="aide">Aucune fiche en réserve pour l\'instant.</p>');
   $('p-culture').innerHTML = h;
@@ -213,9 +213,9 @@ function majCulture() {
   var src = it.srcUrl ? '<a href="' + esc(it.srcUrl) + '" target="_blank" rel="noopener">' + esc(it.src || it.srcUrl) + '</a>' : esc(it.src || 'non indiquée');
   var h = '<b>Flash Culture</b> — rubrique : ' + esc(it.rubrique || '—') + ' · source : ' + src + ' · <b>contenu généré par IA</b> (déclaration toujours cochée)' +
     (sens ? '<br><b style="color:var(--bad)">SUJET SENSIBLE : validation obligatoire, après vérification de la source.</b>' : '') +
-    '<br>Jamais publié sans vous. TikTok : paquet prêt à publier à la main.';
+    '<br>' + (it.approuver || it.sensible ? '<b>À APPROUVER</b> avant toute publication.' : 'Prêt : aucune approbation requise.') + ' TikTok : paquet à publier à la main.';
   var attente = it.statut === 'a_valider' && !!pq;
-  if (it.statut === 'pret') h += '<br>✅ Validé : paquet prêt (copiez la légende, publiez dans TikTok Studio, puis « Fait »).';
+  if (it.statut === 'pret') h += '<br>✅ Paquet prêt (copiez la légende, publiez dans TikTok Studio, puis « Fait »).';
   if (it.statut === 'a_valider' && !pq) h += '<br>⏳ La vidéo du jour n\'est pas encore préparée (le robot la prépare vers l\'heure indiquée).';
   $('dCultInfo').innerHTML = h;
   $('dVerifBox').hidden = !(attente && sens); $('dValider').hidden = !attente;
@@ -260,12 +260,14 @@ function remplir() {
 function remplirCulture() {
   var auj = aujISO(), neufs = [], now = alger().toISOString().slice(0, 16);
   for (var k = 0; k < 30; k++) {
-    var d = new Date(Date.now() + 3600e3 + k * 86400e3).toISOString().slice(0, 10) + 'T19:00';
-    if (d < now.slice(0, 11) + '00:00') continue;
-    if (!S.items.some(function (i) { return i.source === 'culture' && i.reseau === 'tt' && i.date === d; })) neufs.push({ marque: 'am', reseau: 'tt', date: d, source: 'culture', titre: '', texte: '', media: '', statut: 'a_valider' });
+    ['10:00', '15:00', '19:30'].forEach(function (hh) {
+      var d = new Date(Date.now() + 3600e3 + k * 86400e3).toISOString().slice(0, 10) + 'T' + hh;
+      if (d < now) return;
+      if (!S.items.some(function (i) { return i.source === 'culture' && i.reseau === 'tt' && i.date === d; })) neufs.push({ marque: 'am', reseau: 'tt', date: d, source: 'culture', titre: '', texte: '', media: '', statut: 'a_valider' });
+    });
   }
   if (!neufs.length) return msg('Les 30 prochains jours sont déjà prévus.', 'ok');
-  if (!confirm(neufs.length + ' fiches « Flash Culture » (TikTok @bastaps, 19 h : préparation et rappel, publication à la main après validation) seront ajoutées. Elles restent TOUJOURS « à valider » : rien n\'est publié sans vous. Continuer ?')) return;
+  if (!confirm(neufs.length + ' fiches « Flash Culture » (TikTok @bastaps, 3 par jour : 10 h, 15 h, 19 h 30) seront ajoutées. Le robot ne fait que PRÉPARER les paquets : vous publiez à la main ; les fiches à approuver exigent votre approbation. Continuer ?')) return;
   sauver(neufs).then(function () { msg(neufs.length + ' fiches Flash Culture ajoutées (à valider).', 'ok'); });
 }
 function remplirAutres() {

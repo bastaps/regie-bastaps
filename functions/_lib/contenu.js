@@ -96,5 +96,6 @@ export async function listeCulture() {
   return l.filter(x => x.mp4Url && !CULTURE_IGNOREES.includes(String(x.id)))
     .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
     .slice(0, 60).map(x => ({ id: String(x.id), titre: String(x.titre || ''), texte: String(x.texte || ''), mp4Url: x.mp4Url, poster: x.poster || '', publishedAt: x.publishedAt || '', duree: x.duree || '',
-      source: x.source || '', url: x.url || '', rubrique: x.rubrique || '', langue: x.langue || '', voix: x.voix || '', reserve: !!x.reserve, sensible: !!x.sensible }));
+      source: x.source || '', url: x.url || '', rubrique: x.rubrique || '', langue: x.langue || '', voix: x.voix || '', reserve: !!x.reserve, sensible: !!x.sensible,
+      creneau: x.creneau || '', statutFiche: x.statut || '', approuver: !!x.sensible || x.statut !== 'pret' }));
 }
