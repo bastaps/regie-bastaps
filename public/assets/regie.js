@@ -8,7 +8,7 @@ var AUTO = { 'at:fb': true, 'at:yt': true };
 var ETATS = { a_creer: 'À créer', cree: 'Créé', configure: 'Configuré', actif: 'Actif' };
 var STUDIO = { yt: 'https://studio.youtube.com', tt: 'https://www.tiktok.com/tiktokstudio', ig: 'https://business.facebook.com/latest/home', fb: 'https://business.facebook.com/latest/home' };
 var LIENS_DEFAUT = {
-  at: { fb: { url: 'https://www.facebook.com/algeriatechbasta', etat: 'actif' }, yt: { url: 'https://www.youtube.com/@algeria-tech-by-basta', etat: 'cree' }, tt: { url: '', etat: 'cree' }, ig: { url: '', etat: 'a_creer' } },
+  at: { fb: { url: 'https://www.facebook.com/algeriatechbasta', etat: 'actif' }, yt: { url: 'https://www.youtube.com/@algeriatechbasta', etat: 'cree' }, tt: { url: '', etat: 'cree' }, ig: { url: '', etat: 'a_creer' } },
   am: { fb: { url: 'https://www.facebook.com/algerianmosaic', etat: 'cree' }, yt: { url: 'https://www.youtube.com/@algerianmosaic', etat: 'actif' }, tt: { url: 'https://www.tiktok.com/@bastaps', etat: 'cree' }, ig: { url: '', etat: 'a_creer' } },
   bd: { fb: { url: '', etat: 'a_creer' }, yt: { url: 'https://www.youtube.com/@BabDjdid', etat: 'actif' }, tt: { url: '', etat: 'a_creer' }, ig: { url: '', etat: 'a_creer' } }
 };
