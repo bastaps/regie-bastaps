@@ -24,6 +24,7 @@ export async function onRequestPost({ request, env }) {
   }
   const regles = await lireRegles(env);
   const liste = Array.isArray(b.items) ? b.items.slice(0, 400) : [];
+  if (liste.some(d => d && d.source === 'culture' && d.marque === 'at')) return json({ error: 'Aucune vidéo culture sur les comptes Algeria Tech : la culture va sur Algerian Mosaic (TikTok @bastaps, Facebook, YouTube) ou Bab Djdid.' }, 400);
   const sorties = [];
   for (const d of liste) {
     const i = d.id ? file.findIndex(x => x.id === d.id) : -1;

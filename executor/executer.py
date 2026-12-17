@@ -89,7 +89,7 @@ def paquet_culture(it):
             "meta": {"rubrique": e.get("rubrique") or "", "sensible": bool(e.get("sensible")), "src": e.get("source") or "", "srcUrl": e.get("url") or "", "poster": e.get("poster") or "",
                      "langue": e.get("langue") or "", "voix": e.get("voix") or "", "reserve": bool(e.get("reserve")),
                      # « pret » = paquet prêt sans approbation ; « a_approuver » ou sujet sensible = approbation OBLIGATOIRE
-                     "approuver": bool(e.get("sensible")) or e.get("statut") != "pret"}}
+                     "approuver": bool(e.get("sensible")) or e.get("statut") != "pret" or it.get("marque") == "bd"}}
 
 
 def construire_paquet(it):

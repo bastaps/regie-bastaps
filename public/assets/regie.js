@@ -118,7 +118,7 @@ function carteCulture(c) {
     : '<div class="acts"><button data-clnow="' + esc(c.id) + '">Lancer maintenant (préparer + rappel)</button><button class="ghost" data-clprog="' + esc(c.id) + '">Programmer…</button></div>';
   return '<div class="card cult"><div><video controls preload="none"' + (c.poster ? ' poster="' + esc(c.poster) + '"' : '') + ' src="' + esc(c.mp4Url) + '"></video></div><div><b>' + esc(c.titre) + '</b>' +
     '<div class="badges">' + (c.rubrique ? '<span class="badge">' + esc(c.rubrique) + '</span>' : '') + (c.langue ? '<span class="badge">langue : ' + esc(c.langue) + '</span>' : '') + (c.voix ? '<span class="badge">voix : ' + esc(c.voix) + '</span>' : '') +
-    (c.duree ? '<span class="badge">' + esc(c.duree) + '</span>' : '') + (c.sensible ? '<span class="badge lock">SENSIBLE : validation + source obligatoires</span>' : '') + (c.reserve ? '<span class="badge auto">RÉSERVE</span>' : '') + (c.creneau ? '<span class="badge">créneau : ' + esc(c.creneau) + '</span>' : '') + (c.approuver ? '<span class="badge lock">À APPROUVER (obligatoire)</span>' : '<span class="badge auto">PRÊT : sans approbation</span>') + '<span class="badge">contenu généré par IA</span></div>' +
+    (c.duree ? '<span class="badge">' + esc(c.duree) + '</span>' : '') + (c.sensible ? '<span class="badge lock">SENSIBLE : validation + source obligatoires</span>' : '') + (c.reserve ? '<span class="badge auto">RÉSERVE</span>' : '') + '<span class="badge">cible : ' + (cibleBD(c) ? 'Bab Djdid (YouTube, approbation manuelle)' : 'Algerian Mosaic (TikTok @bastaps, Facebook, YouTube)') + '</span>' + (c.creneau ? '<span class="badge">créneau : ' + esc(c.creneau) + '</span>' : '') + (c.approuver ? '<span class="badge lock">À APPROUVER (obligatoire)</span>' : '<span class="badge auto">PRÊT : sans approbation</span>') + '<span class="badge">contenu généré par IA</span></div>' +
     '<div class="aide">Source : ' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.source || c.url) + '</a>' : esc(c.source || 'non indiquée')) + (c.publishedAt ? ' · produite le ' + esc(c.publishedAt.slice(0, 16).replace('T', ' ')) + ' UTC' : '') + '</div>' +
     '<label>Légende complète (hashtags et crédits photos compris)</label><textarea readonly rows="6">' + esc(c.texte) + '</textarea>' + lancee + '</div></div>';
 }
@@ -129,9 +129,13 @@ function drawCulture() {
   h += '<h2 style="margin:18px 0 8px">Réserve (' + res.length + ') — vidéos permanentes, lançables à tout moment</h2>' + (res.map(carteCulture).join('') || '<p class="aide">Aucune fiche en réserve pour l\'instant.</p>');
   $('p-culture').innerHTML = h;
 }
+// Routage : culture / patrimoine / histoire / musique -> Algerian Mosaic (TikTok @bastaps, Facebook, YouTube) ; « Histoire 1830-1962 » -> Bab Djdid (toujours approuvé à la main). JAMAIS Algeria Tech.
+function cibleBD(c) { return /babdjdid|bab djdid/i.test(c.cible || '') || /1830/.test(c.rubrique || ''); }
 function lancerCulture(id, date) {
   var c = (CUL.fiches || []).filter(function (x) { return x.id === id; })[0]; if (!c) return;
-  sauver([{ marque: 'am', reseau: 'tt', date: date, source: 'culture', cid: c.id, titre: '', texte: '', media: '', statut: 'a_valider' }]).then(function () {
+  var base = { date: date, source: 'culture', cid: c.id, titre: '', texte: '', media: '', statut: 'a_valider' };
+  var its = cibleBD(c) ? [Object.assign({ marque: 'bd', reseau: 'yt' }, base)] : [Object.assign({ marque: 'am', reseau: 'tt' }, base), Object.assign({ marque: 'am', reseau: 'fb' }, base), Object.assign({ marque: 'am', reseau: 'yt' }, base)];
+  sauver(its).then(function () {
     msg('Fiche « ' + c.titre.slice(0, 40) + ' » créée (à valider). Le robot la prépare ' + (date <= alger().toISOString().slice(0, 16) ? 'au prochain passage (≤ 15 min)' : 'à ' + date.replace('T', ' ')) + ' et vous prévient.', 'ok'); rCulture();
   }).catch(function (e) { msg(e.message, 'bad'); });
 }
@@ -263,11 +267,13 @@ function remplirCulture() {
     ['10:00', '15:00', '19:30'].forEach(function (hh) {
       var d = new Date(Date.now() + 3600e3 + k * 86400e3).toISOString().slice(0, 10) + 'T' + hh;
       if (d < now) return;
-      if (!S.items.some(function (i) { return i.source === 'culture' && i.reseau === 'tt' && i.date === d; })) neufs.push({ marque: 'am', reseau: 'tt', date: d, source: 'culture', titre: '', texte: '', media: '', statut: 'a_valider' });
+      ['tt', 'fb'].concat(hh === '19:30' ? ['yt'] : []).forEach(function (rs) {           // YouTube @algerianmosaic : 1 vidéo/jour max (soir)
+        if (!S.items.some(function (i) { return i.source === 'culture' && i.marque === 'am' && i.reseau === rs && i.date === d; })) neufs.push({ marque: 'am', reseau: rs, date: d, source: 'culture', titre: '', texte: '', media: '', statut: 'a_valider' });
+      });
     });
   }
   if (!neufs.length) return msg('Les 30 prochains jours sont déjà prévus.', 'ok');
-  if (!confirm(neufs.length + ' fiches « Flash Culture » (TikTok @bastaps, 3 par jour : 10 h, 15 h, 19 h 30) seront ajoutées. Le robot ne fait que PRÉPARER les paquets : vous publiez à la main ; les fiches à approuver exigent votre approbation. Continuer ?')) return;
+  if (!confirm(neufs.length + ' fiches « Flash Culture » (Algerian Mosaic : TikTok @bastaps et Facebook 3 par jour à 10 h, 15 h, 19 h 30 ; YouTube 1 par jour à 19 h 30) seront ajoutées. Le robot ne fait que PRÉPARER les paquets : vous publiez à la main ; les fiches à approuver exigent votre approbation. Continuer ?')) return;
   sauver(neufs).then(function () { msg(neufs.length + ' fiches Flash Culture ajoutées (à valider).', 'ok'); });
 }
 function remplirAutres() {

@@ -38,7 +38,8 @@ export function nettoyer(d, ancien, regles) {
     cree: ancien ? ancien.cree : new Date().toISOString(),
   };
   // Sources automatiques (article, flash, express) : Algeria Tech uniquement, tous réseaux (le contenu est préparé par le robot).
-  if (it.source === 'culture' && !['at', 'am'].includes(marque) || (it.source !== 'manuel' && it.source !== 'culture' && marque !== 'at')) it.source = 'manuel';
+  // Culture / patrimoine / histoire / musique : Algerian Mosaic (TikTok @bastaps, Facebook, YouTube) et Bab Djdid UNIQUEMENT. Jamais Algeria Tech (Facebook/YouTube = flash, « 30 s », articles).
+  if (it.source === 'culture' && !['am', 'bd'].includes(marque) || (it.source !== 'manuel' && it.source !== 'culture' && marque !== 'at')) it.source = 'manuel';
   if (marque === 'bd') { if (['programme', 'publie', 'essai_ok'].includes(it.statut)) it.statut = 'a_valider'; it.mode = 'essai'; }
   else if (!auto && it.statut === 'programme') it.statut = 'manuel';          // paquet prêt : le robot n'y touche pas
   // Les statuts d'exécution ne se posent pas à la main
@@ -51,7 +52,7 @@ export function nettoyer(d, ancien, regles) {
   if (it.source === 'culture') {
     const a = ancien || {}, demande = STATUTS.includes(d.statut) ? d.statut : 'a_valider';
     it.mode = 'essai';
-    it.rubrique = a.rubrique || ''; it.sensible = !!a.sensible; it.src = a.src || ''; it.srcUrl = a.srcUrl || ''; it.poster = a.poster || ''; it.langue = a.langue || ''; it.voix = a.voix || ''; it.reserve = !!a.reserve; it.approuver = !!a.approuver;
+    it.rubrique = a.rubrique || ''; it.sensible = !!a.sensible; it.src = a.src || ''; it.srcUrl = a.srcUrl || ''; it.poster = a.poster || ''; it.langue = a.langue || ''; it.voix = a.voix || ''; it.reserve = !!a.reserve; it.approuver = !!a.approuver || marque === 'bd';
     const valide = d.valide === true && (!it.sensible || d.verifie === true) && !!(a.resultat && a.resultat.paquet);
     it.statut = 'a_valider';
     if (demande === 'pret' && (a.statut === 'pret' || a.statut === 'fait' || valide)) it.statut = 'pret';

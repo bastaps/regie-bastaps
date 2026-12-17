@@ -8,10 +8,20 @@
 //  4. pose les secrets dans le dépôt moteur GitHub : YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, YT_CHANNEL_ID.
 // Le .env du site (utilisé par le Hub) n'est JAMAIS modifié : la chaîne du Hub reste inchangée.
 const http = require('http'), https = require('https'), fs = require('fs'), { spawnSync, exec } = require('child_process');
-const CHAINE = 'UCyIYnT60oAg8iVZKoz8seAA', MOTEUR = 'bastaps/algeria-tech-moteur', PORT = 8765;
+// Une autorisation par chaîne : « algeriatech » (défaut), « mosaic » (@algerianmosaic) ou « babdjdid » (@BabDjdid). Chaque jeton n'est enregistré
+// QUE si la chaîne autorisée est la bonne (garde-fou sur l'identifiant). Les secrets mosaic / babdjdid : YT_REFRESH_TOKEN_<NOM> et YT_CHANNEL_ID_<NOM>
+// (le client OAuth YT_CLIENT_ID / YT_CLIENT_SECRET est partagé, déjà posé).
+const CHAINES = {
+  algeriatech: { id: 'UCyIYnT60oAg8iVZKoz8seAA', nom: 'Algeria Tech by Basta', refresh: 'YT_REFRESH_TOKEN', canal: 'YT_CHANNEL_ID', client: true },
+  mosaic: { id: 'UCNvfYThtgH1JLuzAuRUY4yw', nom: 'Algerian Mosaic', refresh: 'YT_REFRESH_TOKEN_MOSAIC', canal: 'YT_CHANNEL_ID_MOSAIC', client: false },
+  babdjdid: { id: 'UCkrVhKMYC96Al2dP9KyePVQ', nom: 'Bab Djdid', refresh: 'YT_REFRESH_TOKEN_BABDJDID', canal: 'YT_CHANNEL_ID_BABDJDID', client: false },
+};
+const quelle = CHAINES[(process.argv[2] || 'algeriatech').toLowerCase()];
+if (!quelle) { console.error('Chaîne inconnue. Utilisez : algeriatech, mosaic ou babdjdid.'); process.exit(1); }
+const CHAINE = quelle.id, MOTEUR = 'bastaps/algeria-tech-moteur', PORT = 8765;
 // Client OAuth « application de bureau » (type installed) : il accepte la redirection locale http://localhost sur n'importe quel port.
 // Le client du .env du Hub est d'un autre type (redirect_uri_mismatch) : il n'est ni utilisé ni modifié.
-const csPath = process.argv[2] || 'E:\\algeria-tech\\client_secret.json';
+const csPath = process.argv[3] || 'E:\\algeria-tech\\client_secret.json';
 let cs = null; try { const j = JSON.parse(fs.readFileSync(csPath, 'utf8')); cs = j.installed || j.web; } catch (e) { /* message ci-dessous */ }
 if (!cs || !cs.client_id || !cs.client_secret) { console.error('Client OAuth introuvable dans ' + csPath); process.exit(1); }
 const env = { YOUTUBE_CLIENT_ID: cs.client_id, YOUTUBE_CLIENT_SECRET: cs.client_secret };      // jamais affichés
@@ -54,8 +64,9 @@ const serveur = http.createServer(async (req, rep) => {
     const c = await get('https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true', t.access_token);
     const chaines = (c.items || []).map(i => [i.id, i.snippet.title]);
     console.log('\nChaîne(s) autorisée(s) :', chaines.map(x => x[1] + ' (' + x[0] + ')').join(', ') || 'aucune');
-    if (!chaines.some(x => x[0] === CHAINE)) { console.error('\n✗ Ce n\'est PAS la chaîne Algeria Tech by Basta : RIEN n\'a été enregistré. Relancez et choisissez le bon compte / la bonne chaîne.'); process.exit(1); }
-    secret('YT_CLIENT_ID', env.YOUTUBE_CLIENT_ID); secret('YT_CLIENT_SECRET', env.YOUTUBE_CLIENT_SECRET); secret('YT_REFRESH_TOKEN', t.refresh_token); secret('YT_CHANNEL_ID', CHAINE);
+    if (!chaines.some(x => x[0] === CHAINE)) { console.error('\n✗ Ce n\'est PAS la chaîne « ' + quelle.nom + ' » : RIEN n\'a été enregistré. Relancez et choisissez le bon compte / la bonne chaîne.'); process.exit(1); }
+    if (quelle.client) { secret('YT_CLIENT_ID', env.YOUTUBE_CLIENT_ID); secret('YT_CLIENT_SECRET', env.YOUTUBE_CLIENT_SECRET); }
+    secret(quelle.refresh, t.refresh_token); secret(quelle.canal, CHAINE);
     console.log('\nTerminé. Aucun jeton affiché.');
     process.exit(0);
   } catch (e) { console.error('Erreur :', e.message); process.exit(1); }
