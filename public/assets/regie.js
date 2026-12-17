@@ -3,7 +3,7 @@
 var MARQUES = { at: 'Algeria Tech', am: 'Algerian Mosaic', bd: 'Bab Djdid' };
 var RESEAUX = { fb: 'Facebook', yt: 'YouTube', tt: 'TikTok', ig: 'Instagram' };
 var STATUTS = { brouillon: 'Brouillon', programme: 'Programmé', publie: 'Publié', essai_ok: 'Essai réussi (non public)', echec: 'Échec', saute: 'Rien de neuf', a_valider: 'À valider à la main', manuel: 'Paquet à préparer', pret: 'Paquet rempli (à publier à la main)', fait: 'Fait à la main', retrait: 'Retrait demandé', retire: 'Retiré' };
-var SOURCES = { manuel: 'Texte et média saisis ici', article: 'Meilleur article récent du site', flash: 'Dernier Flash Info', express: "Dernière « L'info en 30 s »" };
+var SOURCES = { culture: 'Flash Culture (toujours à valider)', manuel: 'Texte et média saisis ici', article: 'Meilleur article récent du site', flash: 'Dernier Flash Info', express: "Dernière « L'info en 30 s »" };
 var AUTO = { 'at:fb': true, 'at:yt': true };
 var ETATS = { a_creer: 'À créer', cree: 'Créé', configure: 'Configuré', actif: 'Actif' };
 var STUDIO = { yt: 'https://studio.youtube.com', tt: 'https://www.tiktok.com/tiktokstudio', ig: 'https://business.facebook.com/latest/home', fb: 'https://business.facebook.com/latest/home' };
@@ -60,7 +60,7 @@ function rTodayHtml() {
   else h += '<table><tr><th>Heure</th><th>Compte</th><th>Contenu</th><th>État</th><th></th></tr>' + l.map(function (i) {
     var man = !AUTO[i.marque + ':' + i.reseau];
     return '<tr><td>' + heure(i) + '</td><td>' + pm(i) + '</td><td>' + esc(nomIt(i)) + (i.resultat && i.resultat.msg ? '<br><span class="aide">' + esc(i.resultat.msg) + '</span>' : '') + '</td><td>' + st(i) + '</td><td>' +
-      (man ? '<button class="ghost" data-copy="' + i.id + '">Copier la légende</button> ' + (i.resultat && i.resultat.paquet ? '<button class="ghost" data-copyt="' + i.id + '">Copier le titre</button> <a href="' + esc(i.resultat.paquet.media) + '" target="_blank" rel="noopener">Média</a> ' : '') + '<a href="' + STUDIO[i.reseau] + '" target="_blank" rel="noopener">Ouvrir ' + RESEAUX[i.reseau] + '</a> ' + (['manuel', 'pret', 'a_valider'].indexOf(i.statut) >= 0 ? '<button data-fait="' + i.id + '">Fait</button>' : '') : '') +
+      (man && !(i.source === 'culture' && i.statut === 'a_valider') ? '<button class="ghost" data-copy="' + i.id + '">Copier la légende</button> ' + (i.resultat && i.resultat.paquet ? '<button class="ghost" data-copyt="' + i.id + '">Copier le titre</button> <a href="' + esc(i.resultat.paquet.media) + '" target="_blank" rel="noopener">Média</a> ' : '') + '<a href="' + STUDIO[i.reseau] + '" target="_blank" rel="noopener">Ouvrir ' + RESEAUX[i.reseau] + '</a> ' + (['manuel', 'pret'].indexOf(i.statut) >= 0 || (i.statut === 'a_valider' && i.source !== 'culture') ? '<button data-fait="' + i.id + '">Fait</button>' : '') : '') +
       ' <button class="ghost" data-ed="' + i.id + '">Voir</button></td></tr>';
   }).join('') + '</table>';
   return h + '</div>';
@@ -143,7 +143,7 @@ function ouvrir(it) {
   $('dStatut').value = it.statut; $('dMode').value = it.mode === 'reel' ? 'RÉEL (public)' : 'Essai non public';
   fill = { cid: it.cid || '', cat: it.cat || '', genre: it.genre || '' };
   majFiche(); $('dlg').showModal();
-  if (it.source !== 'manuel' && !it.texte && !it.media && !pq) remplirContenu(); else majPret();
+  if (it.source !== 'manuel' && it.source !== 'culture' && !it.texte && !it.media && !pq) remplirContenu(); else majPret();
 }
 
 /* ---------- remplissage automatique : contenu RÉEL le plus récent du site pour la source choisie ---------- */
@@ -176,12 +176,26 @@ function remplirContenu() {
     p.hidden = false; p.className = 'pret bad'; p.textContent = '✗ ' + e.message + ' Vous pouvez saisir titre, légende et média à la main.';
   });
 }
+function majCulture() {
+  var c = $('dSource').value === 'culture', box = $('dCult'); box.hidden = !c; if (!c) return;
+  var it = cur || {}, pq = it.resultat && it.resultat.paquet, sens = !!it.sensible;
+  var src = it.srcUrl ? '<a href="' + esc(it.srcUrl) + '" target="_blank" rel="noopener">' + esc(it.src || it.srcUrl) + '</a>' : esc(it.src || 'non indiquée');
+  var h = '<b>Flash Culture</b> — rubrique : ' + esc(it.rubrique || '—') + ' · source : ' + src + ' · <b>contenu généré par IA</b> (déclaration toujours cochée)' +
+    (sens ? '<br><b style="color:var(--bad)">SUJET SENSIBLE : validation obligatoire, après vérification de la source.</b>' : '') +
+    '<br>Jamais publié sans vous. TikTok : paquet prêt à publier à la main.';
+  var attente = it.statut === 'a_valider' && !!pq;
+  if (it.statut === 'pret') h += '<br>✅ Validé : paquet prêt (copiez la légende, publiez dans TikTok Studio, puis « Fait »).';
+  if (it.statut === 'a_valider' && !pq) h += '<br>⏳ La vidéo du jour n\'est pas encore préparée (le robot la prépare vers l\'heure indiquée).';
+  $('dCultInfo').innerHTML = h;
+  $('dVerifBox').hidden = !(attente && sens); $('dValider').hidden = !attente;
+}
 function majFiche() {
+  majCulture();
   var m = $('dMarque').value, r = $('dReseau').value, a = AUTO[m + ':' + r];
   var src = $('dSource'); if (m !== 'at') { src.value = 'manuel'; src.disabled = true; } else src.disabled = false;
   var man = src.value === 'manuel';
   $('dTexte').disabled = false; $('dMedia').disabled = false; $('dTitreIt').disabled = false;           // toujours modifiables : le contenu affiché est celui qui sera publié
-  $('dReel').hidden = !(cur && a && m !== 'bd' && cur.statut !== 'publie' && cur.mode !== 'reel');
+  $('dReel').hidden = !(cur && a && m !== 'bd' && $('dSource').value !== 'culture' && cur.statut !== 'publie' && cur.mode !== 'reel');   // jamais pour un Flash Culture
   var i = [];
   if (m === 'bd') i.push('Bab Djdid : jamais d\'envoi automatique. L\'élément reste « à valider » ; vous publiez vous-même depuis YouTube Studio.');
   else if (!a) i.push('Ce réseau n\'est pas encore automatique : la Régie prépare le paquet (légende à copier, studio à ouvrir) et vous publiez à la main puis cliquez « Fait ».');
@@ -190,7 +204,7 @@ function majFiche() {
   $('dInfo').textContent = i.join(' ');
 }
 function lire() {
-  return { id: cur && cur.id || undefined, marque: $('dMarque').value, reseau: $('dReseau').value, date: $('dDate').value, source: $('dSource').value, titre: $('dTitreIt').value, texte: $('dTexte').value, media: $('dMedia').value, statut: $('dStatut').value, cid: fill.cid, cat: fill.cat, genre: fill.genre };
+  return { id: cur && cur.id || undefined, marque: $('dMarque').value, reseau: $('dReseau').value, date: $('dDate').value, source: $('dSource').value, titre: $('dTitreIt').value, texte: $('dTexte').value, media: $('dMedia').value, statut: $('dStatut').value, cid: fill.cid, cat: fill.cat, genre: fill.genre, valide: false, verifie: !!($('dVerif') && $('dVerif').checked) };
 }
 function trouver(id) { return S.items.filter(function (i) { return i.id === id; })[0]; }
 function neufA(j, h) { return { marque: S.fM || 'at', reseau: S.fR || 'fb', date: j + 'T' + (h || '08:00'), source: 'manuel', titre: '', texte: '', media: '', statut: 'brouillon', mode: 'essai' }; }
@@ -212,6 +226,17 @@ function remplir() {
   sauver(neufs).then(function () { msg(neufs.length + ' brouillons ajoutés. Programmez-les depuis l\'onglet File.', 'ok'); });
 }
 
+function remplirCulture() {
+  var auj = aujISO(), neufs = [], now = alger().toISOString().slice(0, 16);
+  for (var k = 0; k < 30; k++) {
+    var d = new Date(Date.now() + 3600e3 + k * 86400e3).toISOString().slice(0, 10) + 'T17:30';
+    if (d < now.slice(0, 11) + '00:00') continue;
+    if (!S.items.some(function (i) { return i.source === 'culture' && i.reseau === 'tt' && i.date === d; })) neufs.push({ marque: 'am', reseau: 'tt', date: d, source: 'culture', titre: '', texte: '', media: '', statut: 'a_valider' });
+  }
+  if (!neufs.length) return msg('Les 30 prochains jours sont déjà prévus.', 'ok');
+  if (!confirm(neufs.length + ' fiches « Flash Culture » (TikTok @bastaps, 17 h 30 : préparation, publication visée vers 19 h) seront ajoutées. Elles restent TOUJOURS « à valider » : rien n\'est publié sans vous. Continuer ?')) return;
+  sauver(neufs).then(function () { msg(neufs.length + ' fiches Flash Culture ajoutées (à valider).', 'ok'); });
+}
 function remplirAutres() {
   var an = S.mois.getFullYear(), mo = S.mois.getMonth(), nb = new Date(an, mo + 1, 0).getDate(), auj = aujISO(), neufs = [];
   var C = [['yt', '09:30', 'flash'], ['tt', '14:00', 'express']];
@@ -265,7 +290,13 @@ function init() {
   $('next').onclick = function () { S.mois = new Date(S.mois.getFullYear(), S.mois.getMonth() + 1, 1); rCal(); };
   $('auj').onclick = function () { S.mois = new Date(); rCal(); };
   $('fMarque').onchange = function () { S.fM = this.value; rendu(); }; $('fReseau').onchange = function () { S.fR = this.value; rendu(); }; $('fStatut').onchange = function () { S.fS = this.value; rendu(); };
-  $('remplir').onclick = remplir; $('remplir2').onclick = remplirAutres; $('reelMois').onclick = reelMois;
+  $('remplir').onclick = remplir; $('remplir2').onclick = remplirAutres; $('remplir3').onclick = remplirCulture;
+  $('dValider').onclick = function () {
+    var it = lire(); it.statut = 'pret'; it.valide = true;
+    if (cur && cur.sensible && !it.verifie) return msg('Sujet sensible : cochez d\'abord « J\'ai vérifié la source ».', 'bad');
+    if (!confirm('Valider ce Flash Culture ? Il deviendra un paquet prêt : vous le publierez vous-même sur TikTok.')) return;
+    api('POST', '/api/file', { items: [it] }).then(function () { $('dlg').close(); msg('Validé : paquet prêt à publier à la main.', 'ok'); return charger(); }).catch(function (x) { msg(x.message, 'bad'); });
+  }; $('reelMois').onclick = reelMois;
   $('nouveau').onclick = function () { ouvrir(neufA(aujISO())); };
   $('progAll').onclick = function () {
     var l = filtrer().filter(function (i) { return i.statut === 'brouillon' && i.marque !== 'bd'; });

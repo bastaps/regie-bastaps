@@ -6,7 +6,7 @@ export const STATUTS = ['brouillon', 'programme', 'publie', 'essai_ok', 'echec',
 // Seule combinaison exécutée par le robot dans cette version : Facebook d'Algeria Tech.
 // (am/fb s'ajoutera quand le jeton de la Page Algerian Mosaic existera ; bd n'est JAMAIS automatique.)
 export const AUTO = new Set(['at:fb', 'at:yt']);   // at:yt : envoi PRIVÉ en essai, PUBLIC seulement après « réel » (chaîne Algeria Tech by Basta)
-export const SOURCES = ['article', 'flash', 'express', 'manuel'];
+export const SOURCES = ['article', 'flash', 'express', 'culture', 'manuel'];   // culture : Flash Culture (toujours « à valider » : jamais publié sans l'utilisateur)
 
 export async function lireFile(env) {
   try { const v = JSON.parse(await env.REGIE.get('file') || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; }
@@ -38,13 +38,27 @@ export function nettoyer(d, ancien, regles) {
     cree: ancien ? ancien.cree : new Date().toISOString(),
   };
   // Sources automatiques (article, flash, express) : Algeria Tech uniquement, tous réseaux (le contenu est préparé par le robot).
-  if (it.source !== 'manuel' && marque !== 'at') it.source = 'manuel';
+  if (it.source === 'culture' && !['at', 'am'].includes(marque) || (it.source !== 'manuel' && it.source !== 'culture' && marque !== 'at')) it.source = 'manuel';
   if (marque === 'bd') { if (['programme', 'publie', 'essai_ok'].includes(it.statut)) it.statut = 'a_valider'; it.mode = 'essai'; }
   else if (!auto && it.statut === 'programme') it.statut = 'manuel';          // paquet prêt : le robot n'y touche pas
   // Les statuts d'exécution ne se posent pas à la main
   if (['publie', 'essai_ok', 'echec', 'saute', 'retire', 'pret'].includes(it.statut) && !(ancien && ancien.statut === it.statut)) it.statut = auto ? 'programme' : 'manuel';
   // Un élément déjà publié ou en essai réussi reste tel quel (le robot ne le rejoue pas) ; pour rejouer : repasser en « programmé ».
   if (ancien && ancien.statut !== it.statut && it.statut === 'programme') it.resultat = null;
+  // ---- Flash Culture : TOUJOURS « à valider ». Jamais publié automatiquement, jamais en mode réel ; les métadonnées (rubrique, sensible,
+  // source) ne viennent que du robot (api/exec/report.js), pas du navigateur. La validation est un acte de l'utilisateur (case « source vérifiée »
+  // obligatoire si le contenu est sensible).
+  if (it.source === 'culture') {
+    const a = ancien || {}, demande = STATUTS.includes(d.statut) ? d.statut : 'a_valider';
+    it.mode = 'essai';
+    it.rubrique = a.rubrique || ''; it.sensible = !!a.sensible; it.src = a.src || ''; it.srcUrl = a.srcUrl || ''; it.poster = a.poster || '';
+    const valide = d.valide === true && (!it.sensible || d.verifie === true) && !!(a.resultat && a.resultat.paquet);
+    it.statut = 'a_valider';
+    if (demande === 'pret' && (a.statut === 'pret' || a.statut === 'fait' || valide)) it.statut = 'pret';
+    if (demande === 'fait' && (a.statut === 'pret' || a.statut === 'fait')) it.statut = 'fait';
+    if (demande === 'brouillon' || demande === 'a_valider') it.statut = (a.statut === 'pret' || a.statut === 'fait') && demande !== 'a_valider' ? a.statut : 'a_valider';
+    return it;
+  }
   // Règle automatique activée par l'utilisateur pour ce créneau récurrent (Facebook Algeria Tech uniquement, jamais Bab Djdid)
   if (!ancien && regles && marque === 'at' && reseau === 'fb' && it.source !== 'manuel' && regles[cleRegle(it)]) it.mode = 'reel';
   return it;

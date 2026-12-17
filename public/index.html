@@ -34,6 +34,7 @@
       <select id="fMarque"></select><select id="fReseau"></select>
       <button id="remplir" class="ghost">Pré-remplir Facebook</button>
       <button id="remplir2" class="ghost">Pré-remplir YouTube + TikTok</button>
+      <button id="remplir3" class="ghost">Pré-remplir Flash Culture (TikTok @bastaps)</button>
       <button id="reelMois" class="danger">Réel pour tout le mois (Facebook)…</button>
     </div>
     <p class="aide">Glissez une pastille sur un autre jour pour la déplacer. Cliquez sur un jour vide pour ajouter. Heures = heure d'Alger. Une publication « programmée » en essai crée un brouillon <b>invisible</b> sur la Page.</p>
@@ -69,6 +70,11 @@
     <div class="grid2">
       <label>Statut<select id="dStatut"></select></label>
       <label>Mode<input id="dMode" readonly></label>
+    </div>
+    <div id="dCult" class="pret att" hidden>
+      <div id="dCultInfo"></div>
+      <label class="rem" id="dVerifBox" hidden><input type="checkbox" id="dVerif"> J'ai vérifié la source affichée ci-dessus (obligatoire : sujet sensible).</label>
+      <button type="button" id="dValider" class="danger" hidden>Valider cette fiche (je décide de la publier à la main)</button>
     </div>
     <div id="dPret" class="pret" hidden></div>
     <p id="dInfo" class="aide"></p>

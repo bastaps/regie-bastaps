@@ -17,7 +17,7 @@ export async function onRequestPost({ request, env }) {
     if (b.reel.confirmation !== 'PUBLIER EN REEL') return json({ error: 'Confirmation absente.' }, 400);
     let n = 0;
     for (const it of file) {
-      if ((b.reel.ids || []).includes(it.id) && AUTO.has(it.marque + ':' + it.reseau) && it.marque !== 'bd' && it.statut !== 'publie') { it.mode = 'reel'; if (it.statut === 'brouillon') it.statut = 'programme'; n++; }   // « un clic pour publier » : devient programmé
+      if ((b.reel.ids || []).includes(it.id) && AUTO.has(it.marque + ':' + it.reseau) && it.marque !== 'bd' && it.source !== 'culture' && it.statut !== 'publie') { it.mode = 'reel'; if (it.statut === 'brouillon') it.statut = 'programme'; n++; }   // « un clic pour publier » : devient programmé
     }
     await ecrireFile(env, file);
     return json({ success: true, modifies: n });

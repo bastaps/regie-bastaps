@@ -7,9 +7,10 @@ export async function onRequestPost({ request, env }) {
   const file = await lireFile(env);
   const it = file.find(x => x.id === b.id);
   if (!it) return json({ error: 'Introuvable.' }, 404);
-  if (!['publie', 'essai_ok', 'echec', 'saute', 'retire', 'pret'].includes(b.statut)) return json({ error: 'Statut invalide.' }, 400);
+  if (!['publie', 'essai_ok', 'echec', 'saute', 'retire', 'pret', 'a_valider'].includes(b.statut)) return json({ error: 'Statut invalide.' }, 400);
   it.statut = b.statut;
   if (b.cid) it.cid = String(b.cid).slice(0, 40);
+  if (b.meta && it.source === 'culture') { const m = b.meta; it.rubrique = String(m.rubrique || '').slice(0, 80); it.sensible = !!m.sensible; it.src = String(m.src || '').slice(0, 160); it.srcUrl = /^https?:\/\//.test(m.srcUrl || '') ? String(m.srcUrl).slice(0, 300) : ''; it.poster = /^https?:\/\//.test(m.poster || '') ? String(m.poster).slice(0, 300) : ''; }
   it.resultat = { ...(it.resultat || {}), msg: String(b.msg || '').slice(0, 400), ts: new Date().toISOString(),
     ...(b.post ? { post: String(b.post).slice(0, 80) } : {}),
     ...(b.paquet ? { paquet: { id: String(b.paquet.id || '').slice(0, 40), titre: String(b.paquet.titre || '').slice(0, 200), texte: String(b.paquet.texte || '').slice(0, 5000),

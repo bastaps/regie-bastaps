@@ -24,8 +24,10 @@ def regie(methode, chemin, corps=None):
         return json.load(r)
 
 
-def rapport(it, statut, msg, post=None, paquet=None, cid=None):
+def rapport(it, statut, msg, post=None, paquet=None, cid=None, meta=None):
     corps = {"id": it["id"], "statut": statut, "msg": msg[:380]}
+    if meta:
+        corps["meta"] = meta
     if cid:
         corps["cid"] = cid
     if post:
@@ -58,8 +60,32 @@ class Saute(Exception):
     pass
 
 
+def paquet_culture(it):
+    """Flash Culture (data/culture-latest.json) : légende complète fournie par la fiche + mention IA obligatoire. Rien n'est publié."""
+    liste = sorted(json.load(open("data/culture-latest.json", encoding="utf-8")), key=lambda e: e.get("publishedAt", ""), reverse=True)
+    deja = set(it.get("deja") or [])
+    def recent(x):
+        try:
+            return (datetime.now(timezone.utc) - datetime.fromisoformat(x["publishedAt"].replace("Z", "+00:00"))).total_seconds() <= 48 * 3600
+        except Exception:
+            return False
+    if it.get("cid"):
+        e = next((x for x in liste if x["id"] == it["cid"] and x.get("mp4Url")), None)
+    else:
+        e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x)), None)
+    if not e:
+        raise Saute("Aucun Flash Culture récent disponible.")
+    texte = (e.get("texte") or e.get("titre") or "").strip()
+    if not re.search(r"\bIA\b", texte):
+        texte += NL2 + "🤖 Contenu généré avec l'aide de l'IA"
+    return {"id": e["id"], "titre": (e.get("titre") or "").strip()[:150], "texte": texte[:2200], "media": e["mp4Url"], "lien": e.get("url") or "", "tags": "", "mots": [],
+            "meta": {"rubrique": e.get("rubrique") or "", "sensible": bool(e.get("sensible")), "src": e.get("source") or "", "srcUrl": e.get("url") or "", "poster": e.get("poster") or ""}}
+
+
 def construire_paquet(it):
     """Titre, légende, hashtags, lien et média d'un contenu du site pour un réseau d'Algeria Tech (YouTube, TikTok, Instagram)."""
+    if it["source"] == "culture":
+        return paquet_culture(it)
     sys.path.insert(0, os.path.dirname(SCRIPT))
     import publier_facebook as fb
     net, src = it["reseau"], it["source"]
@@ -110,11 +136,26 @@ def preparer(it):
     """Réseau non automatique (TikTok, Instagram d'Algeria Tech) : remplit le paquet. Rien n'est publié : l'utilisateur copie le paquet
     depuis la Régie (rappel ntfy envoyé par le workflow)."""
     net = it["reseau"]
+    culture = it["source"] == "culture"
     try:
         paquet = construire_paquet(it)
     except Saute as e:
+        if culture:       # la vidéo du jour peut ne pas être encore prête : on réessaie au prochain passage pendant 4 h
+            try:
+                prevu = datetime.strptime(it["date"], "%Y-%m-%dT%H:%M").replace(tzinfo=ALGER)
+                if datetime.now(ALGER) - prevu < timedelta(hours=4):
+                    return
+            except Exception:
+                pass
         return rapport(it, "saute", str(e))
     paquet.pop("mots", None)
+    meta = paquet.pop("meta", None)
+    if culture:       # Flash Culture : TOUJOURS « à valider » (jamais publié sans l'utilisateur) ; rappel ntfy pour valider
+        rapport(it, "a_valider", "Flash Culture prêt : à VALIDER dans la Régie" + (" (sujet SENSIBLE : source à vérifier)" if meta and meta.get("sensible") else "") + ".", paquet=paquet, meta=meta)
+        mention = " — SENSIBLE" if meta and meta.get("sensible") else ""
+        with open("rappel.txt", "a", encoding="utf-8") as f:
+            f.write(f"Flash Culture à VALIDER{mention} : {paquet['titre'][:80]}" + chr(10))
+        return
     rapport(it, "pret", f"Paquet {RESEAU_NOM[net]} prêt.", paquet=paquet)
     with open("rappel.txt", "a", encoding="utf-8") as f:
         f.write(f"{RESEAU_NOM[net]} — {it['date'][11:16]} : {paquet['titre'][:80]}" + chr(10))
@@ -145,10 +186,10 @@ def traiter_youtube(it):
 
 
 def traiter(it):
+    if it.get("action") == "preparer" or it.get("source") == "culture":
+        return preparer(it)           # Flash Culture : préparation uniquement, jamais de publication
     if it["marque"] == "at" and it["reseau"] == "yt":
         return traiter_youtube(it)
-    if it.get("action") == "preparer":
-        return preparer(it)
     reel = it.get("mode") == "reel"
     if it["statut"] == "retrait":
         post = (it.get("resultat") or {}).get("post")

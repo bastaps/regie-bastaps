@@ -64,6 +64,15 @@ export async function contenu(source, creneau, deja, ident) {   // ident : conte
     }
     return null;
   }
+  if (source === 'culture') {
+    const lc = (await getJson('/data/culture-latest.json')).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+    const c = ident ? lc.find(x => String(x.id) === String(ident) && x.mp4Url) : lc.find(x => !exclus.has(String(x.id)) && x.mp4Url);
+    if (!c || !((maintenant - new Date(c.publishedAt).getTime()) <= FENETRE_H * 3600e3) || !(await enLigne(c.mp4Url))) return null;
+    const ia = "🤖 Contenu généré avec l'aide de l'IA";
+    return { cid: String(c.id), type: 'culture', genre: 'video', media: c.mp4Url, cat: '', titre: String(c.titre || '').trim(),
+             texte: /\bIA\b/.test(c.texte || '') ? String(c.texte) : String(c.texte || c.titre || '') + '\n\n' + ia, lien: c.url || '',
+             rubrique: c.rubrique || '', sensible: !!c.sensible, src: c.source || '', srcUrl: c.url || '', poster: c.poster || '' };
+  }
   const liste = (await getJson(source === 'flash' ? '/data/flash-latest.json' : '/data/express-latest.json')).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
   const e = ident ? liste.find(x => String(x.id) === String(ident) && x.mp4Url && !exclus.has(String(x.id))) : liste.find(x => !exclus.has(String(x.id)) && x.mp4Url);
   if (!e) return null;

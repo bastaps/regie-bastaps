@@ -9,12 +9,14 @@ export async function onRequestGet({ request, env }) {
   const echu = (it) => new Date(it.date + ':00+01:00').toISOString().slice(0, 16) <= maintenant;   // date saisie = heure d'Alger
   const due = file.filter(it => {
     if (it.marque === 'bd') return false;                                                // Bab Djdid : jamais
+    if (it.source === 'culture') return it.statut === 'a_valider' && !(it.resultat && it.resultat.paquet) && echu(it);   // Flash Culture : préparation SEULEMENT, jamais de publication
     if (!AUTO.has(it.marque + ':' + it.reseau)) {                                        // réseau manuel : le robot PRÉPARE seulement le paquet
       return it.marque === 'at' && it.source !== 'manuel' && it.statut === 'manuel' && !(it.resultat && it.resultat.paquet) && echu(it);
     }
     if (it.statut === 'retrait') return true;
     return it.statut === 'programme' && echu(it);
   }).slice(0, 10).map(it => {
+    if (it.source === 'culture') return { ...it, action: 'preparer', deja: file.filter(x => x.source === 'culture' && x.cid && x.id !== it.id).map(x => x.cid) };
     if (AUTO.has(it.marque + ':' + it.reseau)) {
       // contenus déjà publiés (Régie + avant la Régie) : le robot ne les republie jamais
       const deja = [...(DEJA_PUBLIES[it.source] || []), ...file.filter(x => x.cid && x.source === it.source && x.reseau === it.reseau && ['publie', 'fait'].includes(x.statut) && x.id !== it.id).map(x => x.cid)];   // par réseau
