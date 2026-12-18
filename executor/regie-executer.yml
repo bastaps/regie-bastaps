@@ -49,6 +49,8 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+          YT_REFRESH_TOKEN_MOSAIC: ${{ secrets.YT_REFRESH_TOKEN_MOSAIC }}
+          YT_CHANNEL_ID_MOSAIC: ${{ secrets.YT_CHANNEL_ID_MOSAIC }}
         run: python regie/executor/executer.py
 
       - name: Historique (publications réelles seulement)

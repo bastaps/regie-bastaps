@@ -53,6 +53,7 @@ export function nettoyer(d, ancien, regles) {
     const a = ancien || {}, demande = STATUTS.includes(d.statut) ? d.statut : 'a_valider';
     it.mode = 'essai';
     it.rubrique = a.rubrique || ''; it.sensible = !!a.sensible; it.src = a.src || ''; it.srcUrl = a.srcUrl || ''; it.poster = a.poster || ''; it.langue = a.langue || ''; it.voix = a.voix || ''; it.reserve = !!a.reserve; it.approuver = !!a.approuver || marque === 'bd';
+    if (a.statut === 'publie') { it.statut = 'publie'; return it; }                 // déjà publié par le robot : reste tel quel
     const valide = d.valide === true && (!it.sensible || d.verifie === true) && !!(a.resultat && a.resultat.paquet);
     it.statut = 'a_valider';
     if (demande === 'pret' && (a.statut === 'pret' || a.statut === 'fait' || valide)) it.statut = 'pret';

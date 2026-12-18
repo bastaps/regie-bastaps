@@ -51,7 +51,7 @@ def lancer(args):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
-RESEAU_NOM = {"yt": "YouTube", "tt": "TikTok", "ig": "Instagram"}
+RESEAU_NOM = {"yt": "YouTube", "tt": "TikTok", "ig": "Instagram", "fb": "Facebook"}
 UTM_SRC = {"yt": "youtube", "tt": "tiktok", "ig": "instagram"}
 NL2 = chr(10) * 2
 
@@ -142,6 +142,31 @@ def construire_paquet(it):
     return {"id": ident, "titre": titre_net, "texte": texte[:2200], "media": media, "lien": url, "tags": t, "mots": [x.lstrip("#") for x in tags]}
 
 
+def publier_culture(it, paquet, meta=None):
+    """Fiche culture PRÊTE (sans approbation requise) ou APPROUVÉE par l'utilisateur, sur Algerian Mosaic uniquement, et seulement si la règle
+    automatique est activée dans la Régie (« culture:fb » / « culture:yt »). Bab Djdid : jamais (préparation seulement)."""
+    net, titre, texte, media = it["reseau"], paquet["titre"], paquet["texte"], paquet["media"]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        if net == "fb":
+            import fbmosaic as fm
+            if not fm.configure():
+                return rapport(it, "echec", "Page Algerian Mosaic non configurée.", paquet=paquet, meta=meta)
+            pid = fm.publier(texte, media, True)
+            msg = "Publié sur la Page Facebook Algerian Mosaic."
+        else:
+            import youtube as yt
+            if it.get("yt_aujourdhui", 0) >= 1:
+                return rapport(it, "saute", "YouTube @algerianmosaic : 1 vidéo par jour maximum (déjà publiée aujourd'hui).", paquet=paquet, meta=meta)
+            if not yt.configure("_MOSAIC"):
+                return rapport(it, "echec", "YouTube Algerian Mosaic non configuré (autorisation à refaire).", paquet=paquet, meta=meta)
+            pid = yt.envoyer(media, titre, texte, ["algerian mosaic", "culture algérienne", "patrimoine", "musique algérienne"], True, "_MOSAIC")
+            msg = f"Envoyé sur YouTube Algerian Mosaic (PUBLIC) : https://youtu.be/{pid}"
+    except Exception as e:
+        return rapport(it, "echec", ("Algerian Mosaic : " + str(e))[:230], paquet=paquet, meta=meta)
+    rapport(it, "publie", msg, post=pid, cid=paquet["id"], paquet=paquet, meta=meta)
+
+
 def preparer(it):
     """Réseau non automatique (TikTok, Instagram d'Algeria Tech) : remplit le paquet. Rien n'est publié : l'utilisateur copie le paquet
     depuis la Régie (rappel ntfy envoyé par le workflow)."""
@@ -165,6 +190,8 @@ def preparer(it):
             rapport(it, "a_valider", "Flash Culture prêt : à APPROUVER dans la Régie" + (" (sujet SENSIBLE : source à vérifier)" if meta.get("sensible") else "") + ".", paquet=paquet, meta=meta)
             mention = " — SENSIBLE" if meta.get("sensible") else ""
             ligne = f"Flash Culture à APPROUVER{mention} : {paquet['titre'][:80]}"
+        elif it.get("marque") == "am" and net in ("fb", "yt") and it.get("culture_auto"):
+            return publier_culture(it, paquet, meta)       # fiche PRÊTE + règle automatique active : publication sur Algerian Mosaic
         else:
             rapport(it, "pret", "Flash Culture prêt (sans approbation requise) : paquet à publier à la main sur TikTok.", paquet=paquet, meta=meta)
             ligne = f"Flash Culture PRÊT ({RESEAU_NOM[net]}) : {paquet['titre'][:80]}"
@@ -222,6 +249,9 @@ def traiter_mosaic(it):
 
 
 def traiter(it):
+    if it.get("action") == "publier" and it.get("source") == "culture" and it.get("marque") == "am":       # fiche approuvée : publication Algerian Mosaic
+        pq = (it.get("resultat") or {}).get("paquet")
+        return publier_culture(it, pq) if pq else rapport(it, "echec", "Paquet manquant.")
     if it.get("marque") == "am" and it.get("reseau") == "fb" and it.get("source") != "culture" and it.get("action") != "preparer":
         return traiter_mosaic(it)
     if it.get("action") == "preparer" or it.get("source") == "culture":

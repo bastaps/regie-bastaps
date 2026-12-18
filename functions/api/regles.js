@@ -3,7 +3,7 @@
 import { json, requireSession } from '../_lib/auth.js';
 import { lireFile, ecrireFile, lireRegles, cleRegle } from '../_lib/file.js';
 
-const CLES = /^(article|flash|express):\d{2}:\d{2}$/;
+const CLES = /^((article|flash|express):\d{2}:\d{2}|culture:(fb|yt))$/;      // créneaux Facebook Algeria Tech, ou publication automatique des fiches culture prêtes (Algerian Mosaic)
 export async function onRequestGet({ request, env }) {
   const g = await requireSession(request, env); if (g.error) return g.error;
   return json({ regles: await lireRegles(env) });
@@ -17,6 +17,7 @@ export async function onRequestPost({ request, env }) {
   const regles = await lireRegles(env);
   if (actif) regles[b.cle] = true; else delete regles[b.cle];
   await env.REGIE.put('regles', JSON.stringify(regles));
+  if (b.cle.startsWith('culture:')) return json({ success: true, regles, modifies: 0 });
   // applique aux éléments déjà programmés de ce créneau (futurs, non encore publiés)
   const file = await lireFile(env); let n = 0;
   const maintenant = new Date(Date.now() + 3600e3).toISOString().slice(0, 16);      // heure d'Alger

@@ -122,12 +122,16 @@ function carteCulture(c) {
     '<div class="aide">Source : ' + (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.source || c.url) + '</a>' : esc(c.source || 'non indiquée')) + (c.publishedAt ? ' · produite le ' + esc(c.publishedAt.slice(0, 16).replace('T', ' ')) + ' UTC' : '') + '</div>' +
     '<label>Légende complète (hashtags et crédits photos compris)</label><textarea readonly rows="6">' + esc(c.texte) + '</textarea>' + lancee + '</div></div>';
 }
+function reglesCulture() {
+  return '<div class="card regles"><h2>Publication automatique (Algerian Mosaic)</h2><p class="aide">Fiches <b>prêtes</b> (non sensibles, sans approbation requise) et fiches <b>approuvées</b> : publiées par le robot. Les fiches à approuver attendent votre bouton « Approuver ». TikTok @bastaps : toujours en paquet prêt (publication à la main). Bab Djdid : jamais automatique.</p>' +
+    ['fb', 'yt'].map(function (r) { var k = 'culture:' + r; return '<label><input type="checkbox" data-regle="' + k + '"' + (S.regles[k] ? ' checked' : '') + '> ' + (r === 'fb' ? 'Facebook Algerian Mosaic (3 par jour)' : 'YouTube @algerianmosaic (1 par jour, le soir)') + (S.regles[k] ? ' <b style="color:var(--bad)">(ACTIF)</b>' : '') + '</label>'; }).join('') + '</div>';
+}
 function drawCulture() {
   var f = CUL.fiches || [], jour = f.filter(function (x) { return !x.reserve; }), res = f.filter(function (x) { return x.reserve; });
   var h = '<div class="card"><h2>Flash Culture</h2><p class="aide">Fiches <b>prêtes</b> : paquet TikTok sans approbation ; fiches <b>à approuver</b> (promotion, sujet sensible) : bouton « Approuver » obligatoire. TikTok @bastaps : paquet prêt + rappel ntfy (déclaration IA toujours cochée), publication à la main. 3 préparations par jour (≈ 10 h, 15 h, 19 h 30, heure d\'Alger) ; « Lancer maintenant » prépare la fiche au prochain passage du robot (≤ 15 min).</p>' + (CUL.err ? '<p class="aide" style="color:var(--bad)">' + esc(CUL.err) + '</p>' : '') + '</div>';
   h += '<h2 style="margin:14px 0 8px">Du jour (' + jour.length + ')</h2>' + (jour.map(carteCulture).join('') || '<p class="aide">Aucune fiche du jour pour l\'instant.</p>');
   h += '<h2 style="margin:18px 0 8px">Réserve (' + res.length + ') — vidéos permanentes, lançables à tout moment</h2>' + (res.map(carteCulture).join('') || '<p class="aide">Aucune fiche en réserve pour l\'instant.</p>');
-  $('p-culture').innerHTML = h;
+  $('p-culture').innerHTML = reglesCulture() + h;
 }
 // Routage : culture / patrimoine / histoire / musique -> Algerian Mosaic (TikTok @bastaps, Facebook, YouTube) ; « Histoire 1830-1962 » -> Bab Djdid (toujours approuvé à la main). JAMAIS Algeria Tech.
 function cibleBD(c) { return /babdjdid|bab djdid/i.test(c.cible || '') || /1830/.test(c.rubrique || ''); }
@@ -312,7 +316,8 @@ document.addEventListener('change', function (e) {
   var c = e.target.closest && e.target.closest('[data-regle]'); if (!c) return;
   var cle = c.dataset.regle, actif = c.checked, conf = '';
   if (actif) {
-    conf = prompt('ATTENTION : à partir de maintenant, ' + cle.replace(':', ' à ').replace(/^(article|flash|express)/, function (m) { return { article: 'les articles', flash: 'le Flash Info', express: 'L\'info en 30 s' }[m]; }) + ' seront publiés EN PUBLIC sur la Page Facebook Algeria Tech, automatiquement et sans clic.\nPour confirmer, tapez exactement : PUBLIER EN REEL');
+    if (cle.indexOf('culture:') === 0) conf = prompt('ATTENTION : à partir de maintenant, les fiches Flash Culture PRÊTES ou APPROUVÉES seront publiées EN PUBLIC sur ' + (cle === 'culture:fb' ? 'la Page Facebook Algerian Mosaic' : 'la chaîne YouTube @algerianmosaic (1 par jour)') + ', automatiquement. Les fiches à approuver attendent votre approbation.' + String.fromCharCode(10) + 'Pour confirmer, tapez exactement : PUBLIER EN REEL');
+    else conf = prompt('ATTENTION : à partir de maintenant, ' + cle.replace(':', ' à ').replace(/^(article|flash|express)/, function (m) { return { article: 'les articles', flash: 'le Flash Info', express: 'L\'info en 30 s' }[m]; }) + ' seront publiés EN PUBLIC sur la Page Facebook Algeria Tech, automatiquement et sans clic.\nPour confirmer, tapez exactement : PUBLIER EN REEL');
     if (conf !== 'PUBLIER EN REEL') { c.checked = false; return msg('Annulé : ce créneau reste en essai non public.', 'bad'); }
   }
   api('POST', '/api/regles', { cle: cle, actif: actif, confirmation: conf }).then(function (r) { S.regles = r.regles; msg(actif ? 'Créneau activé : publication réelle automatique (' + r.modifies + ' élément(s) déjà programmé(s) passés en réel).' : 'Créneau désactivé : retour à l\'essai non public.', 'ok'); return charger(); })
