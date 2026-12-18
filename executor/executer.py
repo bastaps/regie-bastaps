@@ -88,8 +88,9 @@ def paquet_culture(it):
     return {"id": e["id"], "titre": (e.get("titre") or "").strip()[:150], "texte": texte[:2200], "media": e["mp4Url"], "lien": e.get("url") or "", "tags": "", "mots": [],
             "meta": {"rubrique": e.get("rubrique") or "", "sensible": bool(e.get("sensible")), "src": e.get("source") or "", "srcUrl": e.get("url") or "", "poster": e.get("poster") or "",
                      "langue": e.get("langue") or "", "voix": e.get("voix") or "", "reserve": bool(e.get("reserve")),
-                     # « pret » = paquet prêt sans approbation ; « a_approuver » ou sujet sensible = approbation OBLIGATOIRE
-                     "approuver": bool(e.get("sensible")) or e.get("statut") != "pret" or it.get("marque") == "bd"}}
+                     # DÉCISION DE L'UTILISATEUR (18/12/2026) : il veut voir CHAQUE vidéo culture avant toute publication -> approbation
+                     # OBLIGATOIRE pour toutes les fiches (« pret » du moteur n'y change rien) tant qu'il n'a pas dit le contraire.
+                     "approuver": True}}
 
 
 def construire_paquet(it):
