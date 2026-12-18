@@ -58,14 +58,30 @@ def telecharger(url):
     return chemin
 
 
-def envoyer(media_url, titre, description, tags, public, suffixe=""):
+MINIATURE = {"etat": ""}      # résultat de la dernière tentative de miniature (information, jamais bloquant)
+
+
+def miniature(tok, video_id, url):
+    """Miniature personnalisée (nécessite une chaîne vérifiée par YouTube) : essai simple, jamais bloquant."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            img = r.read()
+        req = urllib.request.Request(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={video_id}&uploadType=media", data=img, method="POST",
+                                     headers={"Authorization": "Bearer " + tok, "Content-Type": "image/jpeg", "Content-Length": str(len(img))})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return "appliquée" if r.status == 200 else f"HTTP {r.status}"
+    except Exception as e:
+        return "non appliquée (" + str(e)[:60] + ")"
+
+
+def envoyer(media_url, titre, description, tags, public, suffixe="", categorie="28", poster=""):
     """Retourne l'identifiant de la vidéo YouTube."""
     tok = access_token(suffixe)
     verifier_chaine(tok, suffixe)
     chemin = telecharger(media_url)
     try:
         taille = os.path.getsize(chemin)
-        meta = {"snippet": {"title": titre[:100], "description": description[:5000], "tags": (tags or [])[:25], "categoryId": "28", "defaultLanguage": "fr"},
+        meta = {"snippet": {"title": titre[:100], "description": description[:5000], "tags": (tags or [])[:25], "categoryId": categorie, "defaultLanguage": "fr"},
                 "status": {"privacyStatus": "public" if public else "private", "selfDeclaredMadeForKids": False, "embeddable": True,
                            "containsSyntheticMedia": True}}
         req = urllib.request.Request(
@@ -82,6 +98,7 @@ def envoyer(media_url, titre, description, tags, public, suffixe=""):
         rep = _json(put, timeout=900)
         if not rep.get("id"):
             raise YtErreur("YouTube n'a pas renvoyé d'identifiant de vidéo.")
+        MINIATURE["etat"] = miniature(tok, rep["id"], poster) if poster else ""
         return rep["id"]
     finally:
         try:

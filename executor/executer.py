@@ -24,8 +24,10 @@ def regie(methode, chemin, corps=None):
         return json.load(r)
 
 
-def rapport(it, statut, msg, post=None, paquet=None, cid=None, meta=None):
+def rapport(it, statut, msg, post=None, paquet=None, cid=None, meta=None, rappel_fait=False):
     corps = {"id": it["id"], "statut": statut, "msg": msg[:380]}
+    if rappel_fait:
+        corps["rappel_fait"] = True
     if meta:
         corps["meta"] = meta
     if cid:
@@ -161,8 +163,10 @@ def publier_culture(it, paquet, meta=None):
                 return rapport(it, "saute", "YouTube @algerianmosaic : 1 vidéo par jour maximum (déjà publiée aujourd'hui).", paquet=paquet, meta=meta)
             if not yt.configure("_MOSAIC"):
                 return rapport(it, "echec", "YouTube Algerian Mosaic non configuré (autorisation à refaire).", paquet=paquet, meta=meta)
-            pid = yt.envoyer(media, titre, texte, ["algerian mosaic", "culture algérienne", "patrimoine", "musique algérienne"], True, "_MOSAIC")
-            msg = f"Envoyé sur YouTube Algerian Mosaic (PUBLIC) : https://youtu.be/{pid}"
+            musique = "histoire" in (it.get("rubrique") or "").lower() or "musique" in (it.get("rubrique") or "").lower() or "style" in (it.get("rubrique") or "").lower()
+            pid = yt.envoyer(media, titre, texte, ["algerian mosaic", "culture algérienne", "patrimoine", "musique algérienne"], True, "_MOSAIC",
+                             categorie="10" if musique else "27", poster=it.get("poster") or "")
+            msg = f"Envoyé sur YouTube Algerian Mosaic (PUBLIC) : https://youtu.be/{pid}" + (f" · miniature {yt.MINIATURE['etat']}" if yt.MINIATURE.get("etat") else "")
     except Exception as e:
         return rapport(it, "echec", ("Algerian Mosaic : " + str(e))[:230], paquet=paquet, meta=meta)
     rapport(it, "publie", msg, post=pid, cid=paquet["id"], paquet=paquet, meta=meta)
@@ -249,7 +253,17 @@ def traiter_mosaic(it):
     rapport(it, "publie" if reel else "essai_ok", "Publié sur la Page Algerian Mosaic." if reel else "Essai non public créé sur la Page Algerian Mosaic.", pid)
 
 
+def rappeler(it):
+    """Rappel ntfy « à publier maintenant » (TikTok @bastaps) à l'heure prévue : le paquet est déjà prêt dans la Régie."""
+    p = (it.get("resultat") or {}).get("paquet") or {}
+    with open("rappel.txt", "a", encoding="utf-8") as f:
+        f.write(f"TikTok @bastaps — À PUBLIER MAINTENANT : {(p.get('titre') or '')[:80]} (légende + vidéo dans la Régie, onglet Aujourd'hui)" + chr(10))
+    rapport(it, it["statut"], "Rappel envoyé.", rappel_fait=True)
+
+
 def traiter(it):
+    if it.get("action") == "rappeler":
+        return rappeler(it)
     if it.get("action") == "publier" and it.get("source") == "culture" and it.get("marque") == "am":       # fiche approuvée : publication Algerian Mosaic
         pq = (it.get("resultat") or {}).get("paquet")
         return publier_culture(it, pq) if pq else rapport(it, "echec", "Paquet manquant.")
