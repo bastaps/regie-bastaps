@@ -261,7 +261,30 @@ def rappeler(it):
     rapport(it, it["statut"], "Rappel envoyé.", rappel_fait=True)
 
 
+def traiter_youtube_mosaic(it):
+    """YouTube @algerianmosaic, fiche saisie/figée dans la Régie : « essai » = PRIVÉ, « reel » = PUBLIC (confirmation tapée par l'utilisateur)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import youtube as yt
+    if not yt.configure("_MOSAIC"):
+        return rapport(it, "echec", "YouTube Algerian Mosaic non configuré (autorisation à refaire).")
+    if it["statut"] == "retrait":
+        return rapport(it, "echec", "Retrait YouTube : à faire à la main dans YouTube Studio.")
+    reel = it.get("mode") == "reel"
+    titre, texte, media = (it.get("titre") or "").strip(), (it.get("texte") or "").strip(), (it.get("media") or "").strip()
+    if not (titre and texte and media):
+        return rapport(it, "echec", "Fiche incomplète : titre, légende et vidéo sont obligatoires pour YouTube.")
+    if reel and it.get("yt_aujourdhui", 0) >= 1:
+        return rapport(it, "saute", "YouTube @algerianmosaic : 1 vidéo par jour maximum.")
+    try:
+        vid = yt.envoyer(media, titre, texte, ["algerian mosaic", "culture algérienne", "patrimoine", "musique algérienne"], reel, "_MOSAIC", categorie="27", poster=it.get("poster") or "")
+    except Exception as e:
+        return rapport(it, "echec", ("YouTube Algerian Mosaic : " + str(e))[:230])
+    rapport(it, "publie" if reel else "essai_ok", f"Envoyé sur YouTube Algerian Mosaic ({'PUBLIC' if reel else 'privé'}) : https://youtu.be/{vid}" + (f" · miniature {yt.MINIATURE['etat']}" if yt.MINIATURE.get("etat") else ""), vid)
+
+
 def traiter(it):
+    if it.get("marque") == "am" and it.get("reseau") == "yt" and it.get("source") != "culture" and it.get("action") != "preparer":
+        return traiter_youtube_mosaic(it)
     if it.get("action") == "rappeler":
         return rappeler(it)
     if it.get("action") == "publier" and it.get("source") == "culture" and it.get("marque") == "am":       # fiche approuvée : publication Algerian Mosaic

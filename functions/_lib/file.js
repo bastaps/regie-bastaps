@@ -5,7 +5,7 @@ export const RESEAUX = ['fb', 'yt', 'tt', 'ig'];
 export const STATUTS = ['brouillon', 'programme', 'publie', 'essai_ok', 'echec', 'saute', 'a_valider', 'manuel', 'pret', 'fait', 'retrait', 'retire'];
 // Seule combinaison exécutée par le robot dans cette version : Facebook d'Algeria Tech.
 // (am/fb s'ajoutera quand le jeton de la Page Algerian Mosaic existera ; bd n'est JAMAIS automatique.)
-export const AUTO = new Set(['at:fb', 'at:yt', 'am:fb']);   // am:fb : Page Facebook Algerian Mosaic (essai non public d'abord) ;   // at:yt : envoi PRIVÉ en essai, PUBLIC seulement après « réel » (chaîne Algeria Tech by Basta)
+export const AUTO = new Set(['at:fb', 'at:yt', 'am:fb', 'am:yt']);   // am:fb : Page Facebook Algerian Mosaic (essai non public d'abord) ;   // at:yt : envoi PRIVÉ en essai, PUBLIC seulement après « réel » (chaîne Algeria Tech by Basta)
 export const SOURCES = ['article', 'flash', 'express', 'culture', 'manuel'];   // culture : Flash Culture (toujours « à valider » : jamais publié sans l'utilisateur)
 
 export async function lireFile(env) {
