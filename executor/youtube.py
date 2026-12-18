@@ -14,8 +14,9 @@ class YtErreur(Exception):
     pass
 
 
-def configure():
-    return all(os.environ.get(k) for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN", "YT_CHANNEL_ID"))
+def configure(suffixe=""):
+    """suffixe : "" = Algeria Tech by Basta ; "_MOSAIC" = Algerian Mosaic (le client OAuth YT_CLIENT_ID / YT_CLIENT_SECRET est partagé)."""
+    return all(os.environ.get(k) for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN" + suffixe, "YT_CHANNEL_ID" + suffixe))
 
 
 def _json(req, timeout=60):
@@ -31,18 +32,18 @@ def _json(req, timeout=60):
         raise YtErreur(f"HTTP {e.code} {str(msg)[:160]}")
 
 
-def access_token():
+def access_token(suffixe=""):
     data = urllib.parse.urlencode({"client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
-                                   "refresh_token": os.environ["YT_REFRESH_TOKEN"], "grant_type": "refresh_token"}).encode()
+                                   "refresh_token": os.environ["YT_REFRESH_TOKEN" + suffixe], "grant_type": "refresh_token"}).encode()
     return _json(urllib.request.Request("https://oauth2.googleapis.com/token", data=data))["access_token"]
 
 
-def verifier_chaine(tok):
+def verifier_chaine(tok, suffixe=""):
     """Refuse l'envoi si le jeton n'appartient pas à la chaîne attendue (jamais Algerian Mosaic ni Bab Djdid)."""
     r = _json(urllib.request.Request(API + "channels?part=id,snippet&mine=true", headers={"Authorization": "Bearer " + tok}))
     ids = [(i["id"], i["snippet"]["title"]) for i in r.get("items", [])]
-    if os.environ["YT_CHANNEL_ID"] not in [i[0] for i in ids]:
-        raise YtErreur("Le jeton YouTube ne correspond pas à la chaîne Algeria Tech : envoi refusé.")
+    if os.environ["YT_CHANNEL_ID" + suffixe] not in [i[0] for i in ids]:
+        raise YtErreur("Le jeton YouTube ne correspond pas à la chaîne attendue : envoi refusé.")
     return ids[0][1]
 
 
@@ -57,10 +58,10 @@ def telecharger(url):
     return chemin
 
 
-def envoyer(media_url, titre, description, tags, public):
+def envoyer(media_url, titre, description, tags, public, suffixe=""):
     """Retourne l'identifiant de la vidéo YouTube."""
-    tok = access_token()
-    verifier_chaine(tok)
+    tok = access_token(suffixe)
+    verifier_chaine(tok, suffixe)
     chemin = telecharger(media_url)
     try:
         taille = os.path.getsize(chemin)
@@ -89,9 +90,9 @@ def envoyer(media_url, titre, description, tags, public):
             pass
 
 
-def verifier_video(video_id):
+def verifier_video(video_id, suffixe=""):
     """Lecture seule : chaîne propriétaire, visibilité et déclarations d'une vidéo (aucun jeton affiché)."""
-    tok = access_token()
+    tok = access_token(suffixe)
     r = _json(urllib.request.Request(API + "videos?part=snippet,status&id=" + urllib.parse.quote(video_id), headers={"Authorization": "Bearer " + tok}))
     items = r.get("items") or []
     if not items:
@@ -99,9 +100,15 @@ def verifier_video(video_id):
     v = items[0]
     return {"chaine": v["snippet"]["channelId"], "titre_chaine": v["snippet"].get("channelTitle"), "titre": v["snippet"]["title"][:100],
             "visibilite": v["status"]["privacyStatus"], "pour_enfants": v["status"].get("selfDeclaredMadeForKids"),
-            "contenu_synthetique": v["status"].get("containsSyntheticMedia"), "chaine_attendue": v["snippet"]["channelId"] == os.environ.get("YT_CHANNEL_ID")}
+            "contenu_synthetique": v["status"].get("containsSyntheticMedia"), "chaine_attendue": v["snippet"]["channelId"] == os.environ.get("YT_CHANNEL_ID" + suffixe)}
 
 
 if __name__ == "__main__":
     import sys
-    print(json.dumps(verifier_video(sys.argv[1]), ensure_ascii=False))
+    if sys.argv[1] == "chaine":          # python youtube.py chaine _MOSAIC : titre de la chaîne du jeton + conformité à l'identifiant attendu
+        suf = sys.argv[2] if len(sys.argv) > 2 else ""
+        tok = access_token(suf)
+        r = _json(urllib.request.Request(API + "channels?part=id,snippet&mine=true", headers={"Authorization": "Bearer " + tok}))
+        print(json.dumps({"chaines": [i["snippet"]["title"] for i in r.get("items", [])], "chaine_attendue": os.environ["YT_CHANNEL_ID" + suf] in [i["id"] for i in r.get("items", [])]}, ensure_ascii=False))
+    else:
+        print(json.dumps(verifier_video(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""), ensure_ascii=False))

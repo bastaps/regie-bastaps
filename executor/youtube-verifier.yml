@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       video:
-        description: "Identifiant de la vidéo YouTube"
+        description: "Identifiant de la vidéo YouTube, ou le mot « chaine » pour vérifier la chaîne du jeton"
         required: true
+      suffixe:
+        description: "Chaîne : vide = Algeria Tech ; _MOSAIC = Algerian Mosaic ; _BABDJDID = Bab Djdid"
+        default: ""
 
 jobs:
   verifier:
@@ -26,4 +29,8 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
-        run: python regie/executor/youtube.py "${{ github.event.inputs.video }}"
+          YT_REFRESH_TOKEN_MOSAIC: ${{ secrets.YT_REFRESH_TOKEN_MOSAIC }}
+          YT_CHANNEL_ID_MOSAIC: ${{ secrets.YT_CHANNEL_ID_MOSAIC }}
+          YT_REFRESH_TOKEN_BABDJDID: ${{ secrets.YT_REFRESH_TOKEN_BABDJDID }}
+          YT_CHANNEL_ID_BABDJDID: ${{ secrets.YT_CHANNEL_ID_BABDJDID }}
+        run: python regie/executor/youtube.py "${{ github.event.inputs.video }}" "${{ github.event.inputs.suffixe }}"
