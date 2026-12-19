@@ -52,6 +52,7 @@ export function nettoyer(d, ancien, regles) {
   if (it.source === 'culture') {
     const a = ancien || {}, demande = STATUTS.includes(d.statut) ? d.statut : 'a_valider';
     it.mode = 'essai';
+    it.resultat = a.resultat || null;           // le paquet préparé ne se perd jamais (réseau automatique : la règle ci-dessus remet « programmé » et effaçait le résultat)
     it.rubrique = a.rubrique || ''; it.sensible = !!a.sensible; it.src = a.src || ''; it.srcUrl = a.srcUrl || ''; it.poster = a.poster || ''; it.langue = a.langue || ''; it.voix = a.voix || ''; it.reserve = !!a.reserve; it.approuver = !!a.approuver || marque === 'bd'; it.rappel = !!a.rappel; it.rappel_fait = !!a.rappel_fait;
     if (a.statut === 'publie') { it.statut = 'publie'; return it; }                 // déjà publié par le robot : reste tel quel
     const valide = d.valide === true && (!it.sensible || d.verifie === true) && !!(a.resultat && a.resultat.paquet);
