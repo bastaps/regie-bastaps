@@ -1,7 +1,7 @@
 // Passerelle : tout le site est réservé à la session de connexion, sauf la page de connexion,
 // l'API de connexion et les points d'accès de l'exécuteur GitHub (qui exigent leur propre clé).
 import { readSession } from './_lib/auth.js';
-const LIBRE = /^\/(login(\.html)?\/?$|api\/login|api\/exec\/|robots\.txt|favicon|tiktok-verif/)/;
+const LIBRE = /^\/(login(\.html)?\/?$|api\/login|api\/exec\/|robots\.txt|favicon|tiktok-verif\/)/;
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
   if (LIBRE.test(url.pathname)) return next();
