@@ -16,7 +16,9 @@ export async function onRequestGet({ request, env }) {
       if (it.rappel && !it.rappel_fait && ['pret', 'a_valider'].includes(it.statut) && it.resultat && it.resultat.paquet && it.reseau === 'tt' && echu(it)) return true;   // rappel ntfy « à publier maintenant » (TikTok)
       if (it.statut === 'a_valider' && !(it.resultat && it.resultat.paquet) && echu(it)) return true;   // préparation du paquet (et, si « prête » et règle active, publication Algerian Mosaic)
       // fiche déjà prête ou approuvée par l'utilisateur : publication automatique SEULEMENT sur Algerian Mosaic (Facebook, YouTube) et si la règle est active
-      return it.statut === 'pret' && it.marque === 'am' && ['fb', 'yt'].includes(it.reseau) && !!regles['culture:' + it.reseau] && !!(it.resultat && it.resultat.paquet) && echu(it);
+      const paq = !!(it.resultat && it.resultat.paquet);
+      if (it.statut === 'pret' && it.maintenant && paq && (it.marque === 'am' ? ['fb', 'yt'].includes(it.reseau) : it.marque === 'bd' && it.reseau === 'yt')) return true;   // « Publier maintenant » : clic de l'utilisateur dans la Régie
+      return it.statut === 'pret' && it.marque === 'am' && ['fb', 'yt'].includes(it.reseau) && !!regles['culture:' + it.reseau] && paq && echu(it);
     }
     if (!AUTO.has(it.marque + ':' + it.reseau)) {                                        // réseau manuel : le robot PRÉPARE seulement le paquet
       return it.marque === 'at' && it.source !== 'manuel' && it.statut === 'manuel' && !(it.resultat && it.resultat.paquet) && echu(it);

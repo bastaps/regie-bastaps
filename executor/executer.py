@@ -159,14 +159,15 @@ def publier_culture(it, paquet, meta=None):
             msg = "Publié sur la Page Facebook Algerian Mosaic."
         else:
             import youtube as yt
-            if it.get("yt_aujourdhui", 0) >= 1:
+            suf = "_BABDJDID" if it.get("marque") == "bd" else "_MOSAIC"
+            if suf == "_MOSAIC" and it.get("yt_aujourdhui", 0) >= 1 and not it.get("maintenant"):
                 return rapport(it, "saute", "YouTube @algerianmosaic : 1 vidéo par jour maximum (déjà publiée aujourd'hui).", paquet=paquet, meta=meta)
-            if not yt.configure("_MOSAIC"):
-                return rapport(it, "echec", "YouTube Algerian Mosaic non configuré (autorisation à refaire).", paquet=paquet, meta=meta)
+            if not yt.configure(suf):
+                return rapport(it, "echec", "YouTube " + ("Bab Djdid" if suf == "_BABDJDID" else "Algerian Mosaic") + " non configuré (autorisation à refaire).", paquet=paquet, meta=meta)
             musique = "histoire" in (it.get("rubrique") or "").lower() or "musique" in (it.get("rubrique") or "").lower() or "style" in (it.get("rubrique") or "").lower()
-            pid = yt.envoyer(media, titre, texte, ["algerian mosaic", "culture algérienne", "patrimoine", "musique algérienne"], True, "_MOSAIC",
-                             categorie="10" if musique else "27", poster=it.get("poster") or "")
-            msg = f"Envoyé sur YouTube Algerian Mosaic (PUBLIC) : https://youtu.be/{pid}" + (f" · miniature {yt.MINIATURE['etat']}" if yt.MINIATURE.get("etat") else "")
+            tags = ["bab djdid", "histoire de l'Algérie", "1830-1962"] if suf == "_BABDJDID" else ["algerian mosaic", "culture algérienne", "patrimoine", "musique algérienne"]
+            pid = yt.envoyer(media, titre, texte, tags, True, suf, categorie="10" if musique and suf == "_MOSAIC" else "27", poster=it.get("poster") or "")
+            msg = f"Envoyé sur YouTube {'Bab Djdid' if suf == '_BABDJDID' else 'Algerian Mosaic'} (PUBLIC) : https://youtu.be/{pid}" + (f" · miniature {yt.MINIATURE['etat']}" if yt.MINIATURE.get("etat") else "")
     except Exception as e:
         return rapport(it, "echec", ("Algerian Mosaic : " + str(e))[:230], paquet=paquet, meta=meta)
     rapport(it, "publie", msg, post=pid, cid=paquet["id"], paquet=paquet, meta=meta)
@@ -273,7 +274,7 @@ def traiter_youtube_mosaic(it):
     titre, texte, media = (it.get("titre") or "").strip(), (it.get("texte") or "").strip(), (it.get("media") or "").strip()
     if not (titre and texte and media):
         return rapport(it, "echec", "Fiche incomplète : titre, légende et vidéo sont obligatoires pour YouTube.")
-    if reel and it.get("yt_aujourdhui", 0) >= 1:
+    if reel and it.get("yt_aujourdhui", 0) >= 1 and not it.get("maintenant"):
         return rapport(it, "saute", "YouTube @algerianmosaic : 1 vidéo par jour maximum.")
     try:
         vid = yt.envoyer(media, titre, texte, ["algerian mosaic", "culture algérienne", "patrimoine", "musique algérienne"], reel, "_MOSAIC", categorie="27", poster=it.get("poster") or "")
@@ -287,7 +288,7 @@ def traiter(it):
         return traiter_youtube_mosaic(it)
     if it.get("action") == "rappeler":
         return rappeler(it)
-    if it.get("action") == "publier" and it.get("source") == "culture" and it.get("marque") == "am":       # fiche approuvée : publication Algerian Mosaic
+    if it.get("action") == "publier" and it.get("source") == "culture" and it.get("marque") in ("am", "bd"):       # fiche approuvée : publication Algerian Mosaic
         pq = (it.get("resultat") or {}).get("paquet")
         return publier_culture(it, pq) if pq else rapport(it, "echec", "Paquet manquant.")
     if it.get("marque") == "am" and it.get("reseau") == "fb" and it.get("source") != "culture" and it.get("action") != "preparer":

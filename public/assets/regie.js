@@ -236,6 +236,7 @@ function majFiche() {
   var man = src.value === 'manuel';
   $('dTexte').disabled = false; $('dMedia').disabled = false; $('dTitreIt').disabled = false;           // toujours modifiables : le contenu affiché est celui qui sera publié
   $('dReel').hidden = !(cur && a && m !== 'bd' && $('dSource').value !== 'culture' && cur.statut !== 'publie' && cur.mode !== 'reel');   // jamais pour un Flash Culture
+  majMaintenant();
   var i = [];
   if (m === 'bd') i.push('Bab Djdid : jamais d\'envoi automatique. L\'élément reste « à valider » ; vous publiez vous-même depuis YouTube Studio.');
   else if (!a) i.push('Ce réseau n\'est pas encore automatique : la Régie prépare le paquet (légende à copier, studio à ouvrir) et vous publiez à la main puis cliquez « Fait ».');
@@ -243,6 +244,52 @@ function majFiche() {
   if (cur && cur.resultat) i.push('Dernier résultat : ' + (cur.resultat.msg || '') + (cur.resultat.post ? ' (id ' + cur.resultat.post + ')' : ''));
   $('dInfo').textContent = i.join(' ');
 }
+// ---------- « Publier maintenant » (Facebook / YouTube) et « Envoyer vers TikTok »
+var NOW_CIBLES = { 'at:fb': 'la Page Facebook Algeria Tech', 'at:yt': 'la chaîne YouTube Algeria Tech by Basta', 'am:fb': 'la Page Facebook Algerian Mosaic', 'am:yt': 'la chaîne YouTube @algerianmosaic', 'bd:yt': 'la chaîne YouTube @BabDjdid' };
+function maintenantPossible() {
+  if (!cur) return false;
+  var m = $('dMarque').value, r = $('dReseau').value, src = $('dSource').value, cle = m + ':' + r, pq = cur.resultat && cur.resultat.paquet;
+  if (!NOW_CIBLES[cle] || cur.statut === 'publie') return false;
+  if (src === 'culture') return m !== 'at' && !!pq && ['a_valider', 'pret'].indexOf(cur.statut) >= 0;
+  return m !== 'bd';
+}
+function majMaintenant() {
+  var ok = maintenantPossible(), m = $('dMarque').value, sens = $('dSource').value === 'culture' && cur && cur.sensible;
+  $('dNow').hidden = !ok;
+  $('dNowVerifBox').hidden = !(ok && (m === 'bd' || sens));
+  $('dNowVerifTxt').textContent = m === 'bd' ? "J'ai vérifié (obligatoire pour Bab Djdid : la vidéo est publiée en public sur la chaîne)." : "J'ai vérifié la source (sujet sensible : obligatoire).";
+  $('dTik').hidden = !(cur && $('dReseau').value === 'tt' && ($('dTexte').value.trim() || (cur.resultat && cur.resultat.paquet)));
+}
+function grisProg(on) { ['dDate', 'dStatut', 'dMode'].forEach(function (id) { $(id).disabled = on; }); }
+$('dNow').onclick = function () {
+  var m = $('dMarque').value, r = $('dReseau').value, cle = m + ':' + r, cult = $('dSource').value === 'culture', it = lire();
+  var verif = !!$('dNowVerif').checked;
+  if (!NOW_CIBLES[cle] || !cur) return;
+  if (!cult && !(it.titre.trim() || it.texte.trim() || it.media.trim())) return msg("Rien à publier : remplissez d'abord le contenu.", 'bad');
+  if (!cult && it.source !== 'manuel' && !(it.texte.trim() && it.media.trim() && it.cid)) return msg('Attendez le remplissage du contenu (ou saisissez légende et média) avant de publier.', 'bad');
+  if ((m === 'bd' || (cult && cur.sensible)) && !verif) return msg("Cochez d'abord « J'ai vérifié » (obligatoire).", 'bad');
+  var pq = cur.resultat && cur.resultat.paquet, apercu = ((pq && pq.titre) || it.titre || it.texte || '').slice(0, 140);
+  if (!confirm('Publier maintenant sur ' + NOW_CIBLES[cle] + ' ?\n\n« ' + apercu + ' »\n\nCe sera PUBLIC tout de suite (le robot est lancé immédiatement ; sinon au passage suivant, ≤ 15 min). Cela vaut votre approbation.')) return;
+  grisProg(true); $('dNow').disabled = true;
+  var avant = cult ? Promise.resolve({ id: cur.id }) : (function () { it.statut = 'programme'; return api('POST', '/api/file', { items: [it] }).then(function (x) { return { id: x.items[0].id }; }); })();
+  avant.then(function (x) { return api('POST', '/api/publier-maintenant', { id: x.id, confirmation: 'PUBLIER MAINTENANT', verifie: verif }); })
+    .then(function (x) { $('dlg').close(); msg('Publication demandée sur ' + x.cible + '. ' + x.info, 'ok'); return charger(); })
+    .catch(function (e) { msg(e.message, 'bad'); })
+    .then(function () { grisProg(false); $('dNow').disabled = false; });
+};
+$('dTik').onclick = function () {
+  var pq = cur && cur.resultat && cur.resultat.paquet, texte = pq ? pq.texte : (($('dTitreIt').value + '\n\n' + $('dTexte').value).trim()), media = (pq ? pq.media : $('dMedia').value) || '';
+  var w = window.open('https://www.tiktok.com/tiktokstudio/upload', '_blank', 'noopener');          // ouvert tout de suite (clic de l'utilisateur)
+  var fin = function (txt) { msg(txt + (w ? '' : ' (Fenêtre TikTok bloquée : ouvrez tiktok.com/tiktokstudio/upload.)'), 'ok'); };
+  (navigator.clipboard ? navigator.clipboard.writeText(texte) : Promise.reject()).catch(function () { return null; }).then(function () {
+    if (!/^https?:\/\//.test(media)) return fin('Légende copiée · TikTok Studio ouvert. Collez la légende, ajoutez la vidéo, publiez, puis cliquez « Fait ».');
+    return fetch(media).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (media.split('/').pop().split('?')[0] || 'video.mp4'); document.body.appendChild(a); a.click(); a.remove();
+      fin('Légende copiée · vidéo téléchargée · TikTok Studio ouvert. Collez, publiez, puis cliquez « Fait ».');
+    }).catch(function () { window.open(media, '_blank', 'noopener'); fin('Légende copiée · TikTok Studio ouvert · vidéo ouverte dans un onglet (clic droit › Enregistrer la vidéo). Puis « Fait ».'); });
+  });
+};
+
 function lire() {
   return { id: cur && cur.id || undefined, marque: $('dMarque').value, reseau: $('dReseau').value, date: $('dDate').value, source: $('dSource').value, titre: $('dTitreIt').value, texte: $('dTexte').value, media: $('dMedia').value, statut: $('dStatut').value, cid: fill.cid, cat: fill.cat, genre: fill.genre, valide: false, verifie: !!($('dVerif') && $('dVerif').checked) };
 }
