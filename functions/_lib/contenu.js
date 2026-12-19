@@ -1,6 +1,7 @@
 // Contenu RÉEL du site pour une source (article / flash / express) : même choix, même légende que
 // scripts/facebook/publier_facebook.py (dépôt bastaps/algeria-tech). Aucune génération : on lit ce que le site a déjà produit.
 const SITE = 'https://algeriatechnews.com';
+import { RE_MAROC } from './file.js';
 const UA = { 'User-Agent': 'Mozilla/5.0' };                      // Cloudflare renvoie 403 à la signature par défaut des scripts
 const FENETRE_H = 48;
 const EXCLUS = /appels? d.offres|avis d.appel|arm[ée]e|\bANP\b|[ée]lections?|[ée]lectoral|pr[ée]sidentielle|l[ée]gislatives|parti politique|ministre de la d[ée]fense/i;
@@ -68,7 +69,7 @@ export async function contenu(source, creneau, deja, ident) {   // ident : conte
   }
   if (source === 'culture') {
     const lc = (await getJson('/data/culture-latest.json')).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
-    const ok = (x) => x.mp4Url && !CULTURE_IGNOREES.includes(String(x.id));
+    const ok = (x) => x.mp4Url && !CULTURE_IGNOREES.includes(String(x.id)) && !RE_MAROC.test((x.titre || '') + ' ' + (x.texte || ''));      // jamais de vidéo qui évoque le Maroc
     const c = ident ? lc.find(x => String(x.id) === String(ident) && ok(x)) : lc.find(x => !exclus.has(String(x.id)) && ok(x) && !x.reserve);     // la réserve ne sort jamais toute seule
     if (!c || (!ident && !((maintenant - new Date(c.publishedAt).getTime()) <= FENETRE_H * 3600e3)) || !(await enLigne(c.mp4Url))) return null;
     const ia = "🤖 Contenu généré avec l'aide de l'IA";
@@ -77,7 +78,8 @@ export async function contenu(source, creneau, deja, ident) {   // ident : conte
              rubrique: c.rubrique || '', sensible: !!c.sensible, src: c.source || '', srcUrl: c.url || '', poster: c.poster || '', langue: c.langue || '', voix: c.voix || '', reserve: !!c.reserve };
   }
   const liste = (await getJson(source === 'flash' ? '/data/flash-latest.json' : '/data/express-latest.json')).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
-  const e = ident ? liste.find(x => String(x.id) === String(ident) && x.mp4Url && !exclus.has(String(x.id))) : liste.find(x => !exclus.has(String(x.id)) && x.mp4Url);
+  const sansMaroc = (x) => !RE_MAROC.test((x.titre || '') + ' ' + (x.texte || ''));        // règle de l'utilisateur : aucune vidéo ne mentionne le Maroc
+  const e = ident ? liste.find(x => String(x.id) === String(ident) && x.mp4Url && !exclus.has(String(x.id)) && sansMaroc(x)) : liste.find(x => !exclus.has(String(x.id)) && x.mp4Url && sansMaroc(x));
   if (!e) return null;
   const age = maintenant - new Date(e.publishedAt).getTime();
   if (!(age <= FENETRE_H * 3600e3)) return null;                      // plus de 48 h : plus « récent »
@@ -93,7 +95,7 @@ export async function contenu(source, creneau, deja, ident) {   // ident : conte
 // Liste complète des fiches Flash Culture (onglet « Culture ») : du jour et réserve, sans les fiches ignorées.
 export async function listeCulture() {
   const l = await getJson('/data/culture-latest.json');
-  return l.filter(x => x.mp4Url && !CULTURE_IGNOREES.includes(String(x.id)))
+  return l.filter(x => x.mp4Url && !CULTURE_IGNOREES.includes(String(x.id)) && !RE_MAROC.test((x.titre || '') + ' ' + (x.texte || '')))
     .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
     .slice(0, 60).map(x => ({ id: String(x.id), titre: String(x.titre || ''), texte: String(x.texte || ''), mp4Url: x.mp4Url, poster: x.poster || '', publishedAt: x.publishedAt || '', duree: x.duree || '',
       source: x.source || '', url: x.url || '', rubrique: x.rubrique || '', langue: x.langue || '', voix: x.voix || '', reserve: !!x.reserve, sensible: !!x.sensible,

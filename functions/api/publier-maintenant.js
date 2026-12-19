@@ -2,7 +2,7 @@
 // Le serveur vérifie les règles, marque l'élément « à publier tout de suite » puis lance le robot sans attendre les 15 minutes
 // (si le secret GH_DISPATCH_TOKEN existe : jeton GitHub limité à « Actions : écriture » sur le dépôt moteur ; sinon : au prochain passage).
 import { json, requireSession } from '../_lib/auth.js';
-import { lireFile, ecrireFile, AUTO } from '../_lib/file.js';
+import { lireFile, ecrireFile, AUTO, bloque } from '../_lib/file.js';
 
 const MOTEUR = 'bastaps/algeria-tech-moteur', WORKFLOW = 'regie-executer.yml';
 const CIBLES = { 'at:fb': 'la Page Facebook Algeria Tech', 'at:yt': 'la chaîne YouTube Algeria Tech by Basta', 'am:fb': 'la Page Facebook Algerian Mosaic', 'am:yt': 'la chaîne YouTube @algerianmosaic', 'bd:yt': 'la chaîne YouTube @BabDjdid' };
@@ -18,6 +18,7 @@ export async function onRequestPost({ request, env }) {
   if (!CIBLES[cle] || !(AUTO.has(cle) || cle === 'bd:yt')) return json({ error: 'Ce réseau ne se publie pas automatiquement (TikTok, Instagram : paquet à publier à la main).' }, 400);
   if (it.source === 'culture' && it.marque === 'at') return json({ error: 'Aucune vidéo culture sur les comptes Algeria Tech.' }, 400);
   if (it.statut === 'publie') return json({ error: 'Déjà publié.' }, 400);
+  if (bloque(it)) return json({ error: 'Retenu : ' + bloque(it) }, 400);
   if (it.marque === 'bd' && b.verifie !== true) return json({ error: 'Bab Djdid : la case « J\'ai vérifié » est obligatoire.' }, 400);
   if (it.source === 'culture' && it.sensible && b.verifie !== true) return json({ error: 'Sujet sensible : la case « J\'ai vérifié la source » est obligatoire.' }, 400);
   const paquet = it.resultat && it.resultat.paquet;

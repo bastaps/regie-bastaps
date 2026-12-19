@@ -62,6 +62,14 @@ class Saute(Exception):
     pass
 
 
+# RÈGLE DE L'UTILISATEUR (19/12/2026) : aucune vidéo ne mentionne le Maroc (patrimoine, histoire, culture, flash, 30 s, tout).
+RE_MAROC = re.compile(r"maroc|moroc|المغرب|مغربي", re.I)
+
+
+def mentionne_maroc(*textes):
+    return bool(RE_MAROC.search(" ".join(str(t or "") for t in textes)))
+
+
 CULTURE_IGNOREES = {"20261217-wiki-monde-1776-12-18"}      # fiche de test : jamais préparée
 
 
@@ -69,7 +77,7 @@ def paquet_culture(it):
     """Flash Culture (data/culture-latest.json) : légende complète fournie par la fiche + mention IA obligatoire. Rien n'est publié."""
     liste = sorted(json.load(open("data/culture-latest.json", encoding="utf-8")), key=lambda e: e.get("publishedAt", ""), reverse=True)
     deja = set(it.get("deja") or []) | CULTURE_IGNOREES
-    liste = [x for x in liste if x.get("id") not in CULTURE_IGNOREES]
+    liste = [x for x in liste if x.get("id") not in CULTURE_IGNOREES and not mentionne_maroc(x.get("titre"), x.get("texte"))]      # jamais de fiche qui évoque le Maroc
     def recent(x):
         try:
             return (datetime.now(timezone.utc) - datetime.fromisoformat(x["publishedAt"].replace("Z", "+00:00"))).total_seconds() <= 48 * 3600
@@ -124,9 +132,11 @@ def construire_paquet(it):
         if it.get("cid"):          # contenu précis demandé dans la Régie (ex. lancement officiel)
             e = next((x for x in liste if x["id"] == it["cid"] and x.get("mp4Url")), None)
         else:
-            e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x)), None)
+            e = next((x for x in liste if x["id"] not in deja and x.get("mp4Url") and recent(x) and not mentionne_maroc(x.get("titre"), x.get("texte"))), None)
         if not e:
             raise Saute("Aucune vidéo récente disponible.")
+        if mentionne_maroc(e.get("titre"), e.get("texte")):
+            raise Saute("Vidéo écartée : le texte mentionne le Maroc (règle de l'utilisateur).")
         nom = "Flash Info" if src == "flash" else "L'info en 30 s"
         court = re.sub(r"^Flash Info\s*[·—-]\s*", "", e["titre"].strip())
         ident, titre, media = e["id"], f"{nom} — {court}", e["mp4Url"]
@@ -284,6 +294,12 @@ def traiter_youtube_mosaic(it):
 
 
 def traiter(it):
+    pq = (it.get("resultat") or {}).get("paquet") or {}
+    if it.get("retenue"):
+        return rapport(it, "saute", ("Retenue : " + str(it["retenue"]))[:300])
+    video = it.get("source") == "culture" or it.get("genre") == "video" or re.search(r"\.(mp4|mov|webm)(\?|$)", (it.get("media") or "") + " " + (pq.get("media") or ""), re.I)
+    if video and mentionne_maroc(it.get("titre"), it.get("texte"), pq.get("titre"), pq.get("texte")):
+        return rapport(it, "saute", "Retenue : le texte mentionne le Maroc (règle de l'utilisateur : aucune vidéo ne l'évoque).")
     if it.get("marque") == "am" and it.get("reseau") == "yt" and it.get("source") != "culture" and it.get("action") != "preparer":
         return traiter_youtube_mosaic(it)
     if it.get("action") == "rappeler":

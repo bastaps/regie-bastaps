@@ -107,6 +107,15 @@ function rFile() {
 }
 
 // ---------- Culture : fiches du jour et réserve (lecteur vidéo, légende, lancer ou programmer). Toujours « à valider ».
+// RÈGLE : aucune vidéo ne mentionne le Maroc (même test que le serveur : functions/_lib/file.js)
+var RE_MAROC = /maroc|moroc|المغرب|مغربي/i;
+function bloqueTxt(it) {
+  if (!it) return '';
+  if (it.retenue) return String(it.retenue);
+  var pq = it.resultat && it.resultat.paquet;
+  var video = it.source === 'culture' || it.genre === 'video' || /\.(mp4|mov|webm)(\?|$)/i.test(String(it.media || '') + ' ' + String(pq && pq.media || ''));
+  return video && RE_MAROC.test([it.titre, it.texte, pq && pq.titre, pq && pq.texte].join(' ')) ? "Le texte mentionne le Maroc (règle : aucune vidéo ne l'évoque)." : '';
+}
 var CUL = { fiches: null };
 function rCulture() {
   var box = $('p-culture');
@@ -136,7 +145,7 @@ function drawCulture() {
 // Fiches culture importées avec leur paquet et leur date : approbation en un clic (chacune sera publiée à SA date par le robot)
 function aApprouver() {
   var maint = alger().toISOString().slice(0, 16);
-  return S.items.filter(function (i) { return i.source === 'culture' && i.marque === 'am' && i.statut === 'a_valider' && i.resultat && i.resultat.paquet && !i.sensible && i.date > maint; });
+  return S.items.filter(function (i) { return i.source === 'culture' && i.marque === 'am' && i.statut === 'a_valider' && i.resultat && i.resultat.paquet && !i.sensible && !bloqueTxt(i) && i.date > maint; });
 }
 function apprCard() {
   var l = aApprouver(); if (!l.length) return '';
@@ -236,7 +245,7 @@ function majCulture() {
   if (it.statut === 'pret') h += '<br>✅ Paquet prêt (copiez la légende, publiez dans TikTok Studio, puis « Fait »).';
   if (it.statut === 'a_valider' && !pq) h += '<br>⏳ La vidéo du jour n\'est pas encore préparée (le robot la prépare vers l\'heure indiquée).';
   $('dCultInfo').innerHTML = h;
-  $('dVerifBox').hidden = !(attente && sens); $('dValider').hidden = !attente;
+  $('dVerifBox').hidden = !(attente && sens); $('dValider').hidden = !attente || !!bloqueTxt(it);
 }
 function majFiche() {
   majCulture();
@@ -251,6 +260,7 @@ function majFiche() {
   if (m === 'bd') i.push('Bab Djdid : jamais d\'envoi automatique. L\'élément reste « à valider » ; vous publiez vous-même depuis YouTube Studio.');
   else if (!a) i.push('Ce réseau n\'est pas encore automatique : la Régie prépare le paquet (légende à copier, studio à ouvrir) et vous publiez à la main puis cliquez « Fait ».');
   else i.push('Facebook Algeria Tech : exécuté par le robot GitHub à l\'heure prévue, en essai non public sauf autorisation réelle.');
+  if (cur && bloqueTxt(cur)) i.unshift('⛔ RETENUE, jamais publiée : ' + bloqueTxt(cur));
   if (cur && cur.resultat) i.push('Dernier résultat : ' + (cur.resultat.msg || '') + (cur.resultat.post ? ' (id ' + cur.resultat.post + ')' : ''));
   $('dInfo').textContent = i.join(' ');
 }
@@ -264,7 +274,7 @@ function maintenantPossible() {
   return m !== 'bd';
 }
 function majMaintenant() {
-  var ok = maintenantPossible(), m = $('dMarque').value, sens = $('dSource').value === 'culture' && cur && cur.sensible;
+  var ok = maintenantPossible() && !bloqueTxt(cur), m = $('dMarque').value, sens = $('dSource').value === 'culture' && cur && cur.sensible;
   $('dNow').hidden = !ok;
   $('dNowVerifBox').hidden = !(ok && (m === 'bd' || sens));
   $('dNowVerifTxt').textContent = m === 'bd' ? "J'ai vérifié (obligatoire pour Bab Djdid : la vidéo est publiée en public sur la chaîne)." : "J'ai vérifié la source (sujet sensible : obligatoire).";

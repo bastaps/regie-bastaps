@@ -1,6 +1,6 @@
 // Point d'accès de l'exécuteur GitHub : ce qui est à faire maintenant (clé X-Exec-Key obligatoire).
 import { json, requireExec } from '../../_lib/auth.js';
-import { lireFile, lireRegles, AUTO } from '../../_lib/file.js';
+import { lireFile, lireRegles, AUTO, bloque } from '../../_lib/file.js';
 import { DEJA_PUBLIES } from '../../_lib/contenu.js';
 export async function onRequestGet({ request, env }) {
   const g = await requireExec(request, env); if (g.error) return g.error;
@@ -10,6 +10,7 @@ export async function onRequestGet({ request, env }) {
   const jourAlger = (iso) => new Date(new Date(iso).getTime() + 3600e3).toISOString().slice(0, 10);
   const echu = (it) => new Date(it.date + ':00+01:00').toISOString().slice(0, 16) <= maintenant;   // date saisie = heure d'Alger
   const due = file.filter(it => {
+    if (bloque(it) && ['programme', 'pret'].includes(it.statut)) return false;           // règle « pas de Maroc » / retenue : jamais envoyé
     if (it.source === 'culture' && it.marque === 'at') return false;                       // jamais de culture sur Algeria Tech
     if (it.marque === 'bd' && it.source !== 'culture') return false;                     // Bab Djdid : jamais d'envoi (seulement la préparation d'une fiche culture à approuver)
     if (it.source === 'culture') {
