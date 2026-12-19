@@ -131,7 +131,17 @@ function drawCulture() {
   var h = '<div class="card"><h2>Flash Culture</h2><p class="aide">Fiches <b>prêtes</b> : paquet TikTok sans approbation ; fiches <b>à approuver</b> (promotion, sujet sensible) : bouton « Approuver » obligatoire. TikTok @bastaps : paquet prêt + rappel ntfy (déclaration IA toujours cochée), publication à la main. 3 préparations par jour (≈ 10 h, 15 h, 19 h 30, heure d\'Alger) ; « Lancer maintenant » prépare la fiche au prochain passage du robot (≤ 15 min).</p>' + (CUL.err ? '<p class="aide" style="color:var(--bad)">' + esc(CUL.err) + '</p>' : '') + '</div>';
   h += '<h2 style="margin:14px 0 8px">Du jour (' + jour.length + ')</h2>' + (jour.map(carteCulture).join('') || '<p class="aide">Aucune fiche du jour pour l\'instant.</p>');
   h += '<h2 style="margin:18px 0 8px">Réserve (' + res.length + ') — vidéos permanentes, lançables à tout moment</h2>' + (res.map(carteCulture).join('') || '<p class="aide">Aucune fiche en réserve pour l\'instant.</p>');
-  $('p-culture').innerHTML = reglesCulture() + h;
+  $('p-culture').innerHTML = reglesCulture() + apprCard() + h;
+}
+// Fiches culture importées avec leur paquet et leur date : approbation en un clic (chacune sera publiée à SA date par le robot)
+function aApprouver() {
+  var maint = alger().toISOString().slice(0, 16);
+  return S.items.filter(function (i) { return i.source === 'culture' && i.marque === 'am' && i.statut === 'a_valider' && i.resultat && i.resultat.paquet && !i.sensible && i.date > maint; });
+}
+function apprCard() {
+  var l = aApprouver(); if (!l.length) return '';
+  var par = { fb: 0, yt: 0, tt: 0 }; l.forEach(function (i) { par[i.reseau]++; });
+  return '<div class="card regles"><h2>Fiches importées à approuver (' + l.length + ')</h2><p class="aide">Chaque fiche a sa date et son heure (onglet File). Un clic ici = vous les approuvez toutes : le robot publie chacune <b>à sa date</b> (Facebook : ' + par.fb + ', YouTube : ' + par.yt + ' — 1 par jour à 19 h 30) ; TikTok : paquet + rappel sur le téléphone à l\'heure (' + par.tt + ').</p><div class="acts"><button id="apprTout" class="danger">Approuver les ' + l.length + ' fiches (publication à leur date)</button></div></div>';
 }
 // Routage : culture / patrimoine / histoire / musique -> Algerian Mosaic (TikTok @bastaps, Facebook, YouTube) ; « Histoire 1830-1962 » -> Bab Djdid (toujours approuvé à la main). JAMAIS Algeria Tech.
 function cibleBD(c) { return /babdjdid|bab djdid/i.test(c.cible || '') || /1830/.test(c.rubrique || ''); }
@@ -418,8 +428,13 @@ function init() {
   $('dMedia').addEventListener('input', function () { fill.genre = ''; apercu(); });
   $('dDate').addEventListener('change', function () { if ($('dSource').value === 'article' && !cur.id) remplirContenu(); });
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-ed],[data-add],[data-copy],[data-copyt],[data-fait],[data-clnow],[data-clprog],#svLiens'); if (!t) return;
+    var t = e.target.closest('[data-ed],[data-add],[data-copy],[data-copyt],[data-fait],[data-clnow],[data-clprog],#svLiens,#apprTout'); if (!t) return;
     if (t.tagName === 'A') e.preventDefault();
+    if (t.id === 'apprTout') {
+      var L = aApprouver(); if (!L.length) return;
+      if (!confirm('Approuver ' + L.length + ' fiches culture ? Elles seront publiées automatiquement chacune à sa date (Facebook / YouTube Algerian Mosaic) ; TikTok : rappel à l\'heure prévue.')) return;
+      return sauver(L.map(function (i) { i.statut = 'pret'; i.valide = true; return i; })).then(function () { msg(L.length + ' fiches approuvées : publication à leur date.', 'ok'); rCulture(); }).catch(function (x) { msg(x.message, 'bad'); });
+    }
     if (t.dataset.clnow) return lancerCulture(t.dataset.clnow, new Date(Date.now() + 3600e3 - 60e3).toISOString().slice(0, 16));
     if (t.dataset.clprog) { var dem = new Date(Date.now() + 3600e3 + 86400e3).toISOString().slice(0, 10) + ' 19:00'; var r = prompt('Programmer la préparation (heure d\'Alger), au format AAAA-MM-JJ HH:MM :', dem); if (!r) return; var m = r.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/); if (!m) return msg('Format invalide (exemple : 2026-12-20 19:00).', 'bad'); return lancerCulture(t.dataset.clprog, m[1] + 'T' + m[2]); }
     if (t.dataset.ed) { var it = trouver(t.dataset.ed); if (it) ouvrir(it); }
