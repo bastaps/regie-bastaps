@@ -7,8 +7,8 @@ export async function onRequestGet({ request, env }) {
   const g = await requireExec(request, env); if (g.error) return g.error;
   const file = await lireFile(env);
   const jour = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);          // jour d'Alger (UTC+1)
-  const items = file.filter(it => it.marque === 'am' && it.reseau === 'tt' && it.source === 'culture' && ['pret', 'a_valider'].includes(it.statut) && String(it.date).slice(0, 10) === jour
-    && it.approuver === true && !it.tiktok_brouillon && !bloque(it) && it.media).map(it => ({ id: it.id, titre: it.titre, media: it.media }));
+  const items = file.filter(it => it.marque === 'am' && it.reseau === 'tt' && it.source === 'culture' && ['pret'].includes(it.statut) && String(it.date).slice(0, 10) === jour
+    && !it.tiktok_brouillon && !bloque(it) && it.media).map(it => ({ id: it.id, titre: it.titre, media: it.media }));
   return json({ jour, items });
 }
 
