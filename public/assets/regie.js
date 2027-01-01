@@ -6,7 +6,7 @@ var STATUTS = { brouillon: 'Brouillon', programme: 'Programmé', publie: 'Publi�
 var SOURCES = { culture: 'Flash Culture (toujours à valider)', manuel: 'Texte et média saisis ici', article: 'Meilleur article récent du site', flash: 'Dernier Flash Info', express: "Dernière « L'info en 30 s »" };
 var AUTO = { 'at:fb': true, 'at:yt': true, 'am:fb': true, 'am:yt': true };
 var ETATS = { a_creer: 'À créer', cree: 'Créé', configure: 'Configuré', actif: 'Actif' };
-var STUDIO = { yt: 'https://studio.youtube.com', tt: 'https://www.tiktok.com/tiktokstudio', ig: 'https://business.facebook.com/latest/home', fb: 'https://business.facebook.com/latest/home' };
+var STUDIO = { yt: 'https://studio.youtube.com', tt: 'https://www.tiktok.com/tiktokstudio/upload', ig: 'https://business.facebook.com/latest/home', fb: 'https://business.facebook.com/latest/home' };
 var LIENS_DEFAUT = {
   at: { fb: { url: 'https://www.facebook.com/algeriatechbasta', etat: 'actif' }, yt: { url: 'https://www.youtube.com/@algeriatechbasta', etat: 'cree' }, tt: { url: '', etat: 'cree' }, ig: { url: '', etat: 'a_creer' } },
   am: { fb: { url: 'https://www.facebook.com/algerianmosaic', etat: 'cree' }, yt: { url: 'https://www.youtube.com/@algerianmosaic', etat: 'actif' }, tt: { url: 'https://www.tiktok.com/@bastaps', etat: 'cree' }, ig: { url: '', etat: 'a_creer' } },
@@ -49,6 +49,25 @@ function filtrer() { return S.items.filter(function (i) { return (!S.fM || i.mar
 function nomIt(i) { return i.titre || (i.source !== 'manuel' ? SOURCES[i.source] : '(sans titre)'); }
 function heure(i) { return i.date.slice(11, 16); }
 var pm = function (i) { return '<span class="pm ' + i.marque + '">' + MARQUES[i.marque].split(' ')[0] + '</span> · ' + RESEAUX[i.reseau]; };
+
+// ---------- Liens directs vers la publication (Facebook, YouTube, TikTok)
+function lienFb(id) {
+  id = String(id || ''); if (!/^\d+(_\d+)?$/.test(id)) return '';
+  var p = id.split('_'); return p.length === 2 ? 'https://www.facebook.com/' + p[0] + '/posts/' + p[1] : 'https://www.facebook.com/' + id;
+}
+function lienPubUrl(i) {
+  var r = i.resultat || {}, m = String(r.msg || '').match(/https?:\/\/(?:youtu\.be|www\.youtube\.com)\/[^\s)]+/);
+  if (['publie', 'fait'].indexOf(i.statut) < 0 && !(i.reseau === 'yt' && m)) return '';
+  if (i.reseau === 'fb') return lienFb(r.post);
+  if (i.reseau === 'yt') return m ? m[0] : (r.post && /^[\w-]{11}$/.test(r.post) ? 'https://youtu.be/' + r.post : '');
+  if (i.reseau === 'tt') return i.statut === 'fait' ? ((S.liens && S.liens[i.marque] && S.liens[i.marque].tt && S.liens[i.marque].tt.url) || 'https://www.tiktok.com/@bastaps') : '';
+  return '';
+}
+function lienPub(i) {
+  var u = lienPubUrl(i); if (!u) return '';
+  var nom = { fb: 'Facebook', yt: 'YouTube', tt: 'TikTok' }[i.reseau] || 'la publication';
+  return ' <a class="lienpub" href="' + esc(u) + '" target="_blank" rel="noopener">▶ Voir sur ' + nom + (i.reseau === 'tt' ? ' (profil)' : '') + '</a>';
+}
 var pret = function (i) { return i.source !== 'manuel' && i.texte && i.media && i.cid && ['brouillon', 'programme'].indexOf(i.statut) >= 0; };
 var st = function (i) { return '<span class="st ' + i.statut + '">' + STATUTS[i.statut] + (i.mode === 'reel' && i.statut === 'programme' ? ' · RÉEL' : '') + (pret(i) ? ' · prêt' : '') + '</span>'; };
 
@@ -59,8 +78,8 @@ function rTodayHtml() {
   if (!l.length) h += '<p class="aide">Rien de prévu aujourd\'hui. Ouvrez le calendrier pour programmer.</p>';
   else h += '<table><tr><th>Heure</th><th>Compte</th><th>Contenu</th><th>État</th><th></th></tr>' + l.map(function (i) {
     var man = !AUTO[i.marque + ':' + i.reseau];
-    return '<tr><td>' + heure(i) + '</td><td>' + pm(i) + '</td><td>' + esc(nomIt(i)) + (i.resultat && i.resultat.msg ? '<br><span class="aide">' + esc(i.resultat.msg) + '</span>' : '') + '</td><td>' + st(i) + '</td><td>' +
-      (man && !(i.source === 'culture' && i.statut === 'a_valider') ? '<button class="ghost" data-copy="' + i.id + '">Copier la légende</button> ' + (i.resultat && i.resultat.paquet ? '<button class="ghost" data-copyt="' + i.id + '">Copier le titre</button> <a href="' + esc(i.resultat.paquet.media) + '" target="_blank" rel="noopener">Média</a> ' : '') + '<a href="' + STUDIO[i.reseau] + '" target="_blank" rel="noopener">Ouvrir ' + RESEAUX[i.reseau] + '</a> ' + (['manuel', 'pret'].indexOf(i.statut) >= 0 || (i.statut === 'a_valider' && i.source !== 'culture') ? '<button data-fait="' + i.id + '">Fait</button>' : '') : '') +
+    return '<tr><td>' + heure(i) + '</td><td>' + pm(i) + '</td><td>' + esc(nomIt(i)) + (i.resultat && i.resultat.msg ? '<br><span class="aide">' + esc(i.resultat.msg) + '</span>' : '') + '</td><td>' + st(i) + lienPub(i) + (i.tiktok_brouillon ? '<br><span class="aide">Brouillon déjà dans l\'appli TikTok (Messages › Notifications système).</span>' : '') + '</td><td>' +
+      (man && !(i.source === 'culture' && i.statut === 'a_valider') ? '<button class="ghost" data-copy="' + i.id + '">Copier la légende</button> ' + (i.resultat && i.resultat.paquet ? '<button class="ghost" data-copyt="' + i.id + '">Copier le titre</button> <a href="' + esc(i.resultat.paquet.media) + '" target="_blank" rel="noopener">Média</a> ' : '') + (i.reseau === 'tt' ? '<button data-tikup="' + i.id + '">Téléverser sur TikTok</button> ' : '<a href="' + STUDIO[i.reseau] + '" target="_blank" rel="noopener">Ouvrir ' + RESEAUX[i.reseau] + '</a> ') + (['manuel', 'pret'].indexOf(i.statut) >= 0 || (i.statut === 'a_valider' && i.source !== 'culture') ? '<button data-fait="' + i.id + '">Fait</button>' : '') : '') +
       ' <button class="ghost" data-ed="' + i.id + '">Voir</button></td></tr>';
   }).join('') + '</table>';
   return h + '</div>';
@@ -102,7 +121,7 @@ function rCal() {
 function rFile() {
   var l = filtrer().slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
   $('liste').innerHTML = l.length ? '<table><tr><th>Date</th><th>Compte</th><th>Contenu</th><th>État</th></tr>' + l.map(function (i) {
-    return '<tr class="cl" data-ed="' + i.id + '"><td>' + i.date.replace('T', ' ') + '</td><td>' + pm(i) + '</td><td>' + esc(nomIt(i)) + (i.resultat && i.resultat.msg ? '<br><span class="aide">' + esc(i.resultat.msg) + '</span>' : '') + '</td><td>' + st(i) + '</td></tr>';
+    return '<tr class="cl" data-ed="' + i.id + '"><td>' + i.date.replace('T', ' ') + '</td><td>' + pm(i) + '</td><td>' + esc(nomIt(i)) + (i.resultat && i.resultat.msg ? '<br><span class="aide">' + esc(i.resultat.msg) + '</span>' : '') + '</td><td>' + st(i) + lienPub(i) + '</td></tr>';
   }).join('') + '</table>' : '<p class="aide">File vide.</p>';
 }
 
@@ -123,7 +142,7 @@ function rCulture() {
   api('GET', '/api/culture').then(function (r) { CUL.fiches = r.fiches || []; CUL.err = r.erreur || ''; drawCulture(); }).catch(function (e) { if (e.message !== '401') box.innerHTML = '<div class="card"><p class="aide">Lecture impossible : ' + esc(e.message) + '</p></div>'; });
 }
 function carteCulture(c) {
-  var lancee = c.lancee ? '<p class="aide">Déjà lancée : <b>' + esc(STATUTS[c.lancee.statut] || c.lancee.statut) + '</b> (prévue ' + esc(c.lancee.date.replace('T', ' ')) + ') — <a href="#" data-ed="' + esc(c.lancee.id) + '">ouvrir la fiche</a></p>'
+  var lancee = c.lancee ? '<p class="aide">Déjà lancée : <b>' + esc(STATUTS[c.lancee.statut] || c.lancee.statut) + '</b> (prévue ' + esc(c.lancee.date.replace('T', ' ')) + ') — <a href="#" data-ed="' + esc(c.lancee.id) + '">ouvrir la fiche</a>' + (function () { var it = trouver(c.lancee.id); return it ? lienPub(it) : ''; })() + '</p>'
     : '<div class="acts"><button data-clnow="' + esc(c.id) + '">Lancer maintenant (préparer + rappel)</button><button class="ghost" data-clprog="' + esc(c.id) + '">Programmer…</button></div>';
   return '<div class="card cult"><div><video controls preload="none"' + (c.poster ? ' poster="' + esc(c.poster) + '"' : '') + ' src="' + esc(c.mp4Url) + '"></video></div><div><b>' + esc(c.titre) + '</b>' +
     '<div class="badges">' + (c.rubrique ? '<span class="badge">' + esc(c.rubrique) + '</span>' : '') + (c.langue ? '<span class="badge">langue : ' + esc(c.langue) + '</span>' : '') + (c.voix ? '<span class="badge">voix : ' + esc(c.voix) + '</span>' : '') +
@@ -186,7 +205,7 @@ function rRapport() {
   Object.keys(cnt).sort().forEach(function (k) { var p = k.split(':'); h += '<tr><td><span class="pm ' + p[0] + '">' + MARQUES[p[0]] + '</span> · ' + RESEAUX[p[1]] + '</td>' + Object.keys(STATUTS).map(function (s) { return '<td>' + (cnt[k][s] || '') + '</td>'; }).join('') + '</tr>'; });
   h += '</table></div><div class="card"><h2>Derniers comptes rendus du robot</h2>';
   var rec = S.items.filter(function (i) { return i.resultat && i.resultat.ts; }).sort(function (a, b) { return b.resultat.ts.localeCompare(a.resultat.ts); }).slice(0, 15);
-  h += rec.length ? '<table><tr><th>Quand (UTC)</th><th>Compte</th><th>Résultat</th><th>Identifiant Facebook</th></tr>' + rec.map(function (i) { return '<tr><td>' + i.resultat.ts.slice(0, 16).replace('T', ' ') + '</td><td>' + pm(i) + '</td><td>' + st(i) + ' ' + esc(i.resultat.msg || '') + '</td><td>' + esc(i.resultat.post || '') + '</td></tr>'; }).join('') + '</table>' : '<p class="aide">Aucune exécution pour l\'instant.</p>';
+  h += rec.length ? '<table><tr><th>Quand (UTC)</th><th>Compte</th><th>Résultat</th><th>Publication</th></tr>' + rec.map(function (i) { return '<tr><td>' + i.resultat.ts.slice(0, 16).replace('T', ' ') + '</td><td>' + pm(i) + '</td><td>' + st(i) + ' ' + esc(i.resultat.msg || '') + '</td><td>' + (lienPub(i) || esc(i.resultat.post || '')) + '</td></tr>'; }).join('') + '</table>' : '<p class="aide">Aucune exécution pour l\'instant.</p>';
   $('p-rapport').innerHTML = h + '</div><div class="card"><h2>Liens suivis</h2><p class="aide">Les publications Facebook d\'Algeria Tech portent déjà des paramètres utm (utm_source=facebook, utm_campaign=page_algeria_tech, utm_content=créneau). Le détail des visites se lit dans les statistiques du site.</p></div>';
 }
 
@@ -263,6 +282,7 @@ function majFiche() {
   if (cur && bloqueTxt(cur)) i.unshift('⛔ RETENUE, jamais publiée : ' + bloqueTxt(cur));
   if (cur && cur.resultat) i.push('Dernier résultat : ' + (cur.resultat.msg || '') + (cur.resultat.post ? ' (id ' + cur.resultat.post + ')' : ''));
   $('dInfo').textContent = i.join(' ');
+  $('dLienPub').innerHTML = cur ? lienPub(cur) : '';
 }
 // ---------- « Publier maintenant » (Facebook / YouTube) et « Envoyer vers TikTok »
 var NOW_CIBLES = { 'at:fb': 'la Page Facebook Algeria Tech', 'at:yt': 'la chaîne YouTube Algeria Tech by Basta', 'am:fb': 'la Page Facebook Algerian Mosaic', 'am:yt': 'la chaîne YouTube @algerianmosaic', 'bd:yt': 'la chaîne YouTube @BabDjdid' };
@@ -297,18 +317,24 @@ $('dNow').onclick = function () {
     .catch(function (e) { msg(e.message, 'bad'); })
     .then(function () { grisProg(false); $('dNow').disabled = false; });
 };
-$('dTik').onclick = function () {
-  var pq = cur && cur.resultat && cur.resultat.paquet, texte = pq ? pq.texte : (($('dTitreIt').value + '\n\n' + $('dTexte').value).trim()), media = (pq ? pq.media : $('dMedia').value) || '';
+function envoyerTikTok(texte, media) {
   var w = window.open('https://www.tiktok.com/tiktokstudio/upload', '_blank', 'noopener');          // ouvert tout de suite (clic de l'utilisateur)
+  var nom = (media.split('/').pop().split('?')[0] || 'video.mp4');
+  var suite = ' Dans TikTok Studio : « Sélectionner une vidéo », choisissez ' + nom + ' (dossier Téléchargements, tout en haut de la liste), collez la légende, publiez, puis cliquez « Fait ».';
   var fin = function (txt) { msg(txt + (w ? '' : ' (Fenêtre TikTok bloquée : ouvrez tiktok.com/tiktokstudio/upload.)'), 'ok'); };
   (navigator.clipboard ? navigator.clipboard.writeText(texte) : Promise.reject()).catch(function () { return null; }).then(function () {
-    if (!/^https?:\/\//.test(media)) return fin('Légende copiée · TikTok Studio ouvert. Collez la légende, ajoutez la vidéo, publiez, puis cliquez « Fait ».');
+    if (!/^https?:\/\//.test(media)) return fin('Légende copiée · TikTok Studio ouvert.' + suite);
     return fetch(media).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
-      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (media.split('/').pop().split('?')[0] || 'video.mp4'); document.body.appendChild(a); a.click(); a.remove();
-      fin('Légende copiée · vidéo téléchargée · TikTok Studio ouvert. Collez, publiez, puis cliquez « Fait ».');
-    }).catch(function () { window.open(media, '_blank', 'noopener'); fin('Légende copiée · TikTok Studio ouvert · vidéo ouverte dans un onglet (clic droit › Enregistrer la vidéo). Puis « Fait ».'); });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+      fin('Légende copiée · vidéo téléchargée (' + nom + ') · TikTok Studio ouvert.' + suite);
+    }).catch(function () { window.open(media, '_blank', 'noopener'); fin('Légende copiée · TikTok Studio ouvert · vidéo ouverte dans un onglet (clic droit › Enregistrer la vidéo sous, nom ' + nom + ').' + suite); });
   });
+}
+$('dTik').onclick = function () {
+  var pq = cur && cur.resultat && cur.resultat.paquet, texte = pq ? pq.texte : (($('dTitreIt').value + '\n\n' + $('dTexte').value).trim()), media = (pq ? pq.media : $('dMedia').value) || '';
+  envoyerTikTok(texte, media);
 };
+
 
 function lire() {
   return { id: cur && cur.id || undefined, marque: $('dMarque').value, reseau: $('dReseau').value, date: $('dDate').value, source: $('dSource').value, titre: $('dTitreIt').value, texte: $('dTexte').value, media: $('dMedia').value, statut: $('dStatut').value, cid: fill.cid, cat: fill.cat, genre: fill.genre, valide: false, verifie: !!($('dVerif') && $('dVerif').checked) };
@@ -447,6 +473,7 @@ function init() {
     }
     if (t.dataset.clnow) return lancerCulture(t.dataset.clnow, new Date(Date.now() + 3600e3 - 60e3).toISOString().slice(0, 16));
     if (t.dataset.clprog) { var dem = new Date(Date.now() + 3600e3 + 86400e3).toISOString().slice(0, 10) + ' 19:00'; var r = prompt('Programmer la préparation (heure d\'Alger), au format AAAA-MM-JJ HH:MM :', dem); if (!r) return; var m = r.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/); if (!m) return msg('Format invalide (exemple : 2026-12-20 19:00).', 'bad'); return lancerCulture(t.dataset.clprog, m[1] + 'T' + m[2]); }
+    if (t.dataset.tikup) { var ti = trouver(t.dataset.tikup), tq = ti && ti.resultat && ti.resultat.paquet; if (tq) envoyerTikTok(tq.texte || ti.texte || '', tq.media || ti.media || ''); else msg('Paquet TikTok pas encore prêt pour cet élément.', 'bad'); return; }
     if (t.dataset.ed) { var it = trouver(t.dataset.ed); if (it) ouvrir(it); }
     else if (t.dataset.add) ouvrir(neufA(t.dataset.add));
     else if (t.dataset.copy) { var c = trouver(t.dataset.copy), q = c.resultat && c.resultat.paquet; navigator.clipboard.writeText(q ? q.texte : ((c.titre || '') + '\n\n' + (c.texte || '')).trim()).then(function () { msg('Légende copiée. Ouvrez le studio, collez, publiez, puis cliquez « Fait ».', 'ok'); }); }

@@ -268,7 +268,7 @@ def rappeler(it):
     """Rappel ntfy « à publier maintenant » (TikTok @bastaps) à l'heure prévue : le paquet est déjà prêt dans la Régie."""
     p = (it.get("resultat") or {}).get("paquet") or {}
     with open("rappel.txt", "a", encoding="utf-8") as f:
-        f.write(f"TikTok @bastaps — À PUBLIER MAINTENANT : {(p.get('titre') or '')[:80]} (légende + vidéo dans la Régie, onglet Aujourd'hui)" + chr(10))
+        f.write(f"TikTok @bastaps — À PUBLIER MAINTENANT : {(p.get('titre') or '')[:80]} (brouillon déjà dans l'appli TikTok : Messages › Notifications système ; sur PC : Régie › Aujourd'hui › Téléverser sur TikTok)" + chr(10))
     rapport(it, it["statut"], "Rappel envoyé.", rappel_fait=True)
 
 
